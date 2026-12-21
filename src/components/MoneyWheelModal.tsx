@@ -22,7 +22,12 @@ interface MoneyWheelModalProps {
 
 const SLICE_COUNT = WHEEL_SEGMENTS.length; // 15
 const SLICE_DEG = 360 / SLICE_COUNT; // 24°
-const BET_PRESETS = [50, 100, 250, 500, 1000];
+const BET_PRESETS = [50, 100, 300, 500, 1000, 5000, 10000, 25000, 50000, 100000, 500000];
+
+function formatPresetLabel(amt: number): string {
+  if (amt >= 1000) return `${amt / 1000}k`;
+  return String(amt);
+}
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -136,7 +141,9 @@ export function MoneyWheelModal({
         onRevealWin(ticket);
         soundEngine.playWheelStop();
         window.setTimeout(() => {
-          if (ticket.multiplier >= 5) {
+          if (ticket.multiplier >= 50) {
+            soundEngine.playJackpot();
+          } else if (ticket.multiplier >= 5) {
             soundEngine.playBigWin();
           } else if (ticket.multiplier > 0) {
             soundEngine.playCoin();
@@ -330,7 +337,7 @@ export function MoneyWheelModal({
               <div className="text-[11px] font-bold uppercase tracking-wider text-sky-200/80 mb-2">
                 {t.wheelBet}
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                 {BET_PRESETS.map((amt) => {
                   const active = safeBet === amt;
                   const affordable = balance >= amt;
@@ -343,7 +350,7 @@ export function MoneyWheelModal({
                         soundEngine.playTap();
                         setBet(amt);
                       }}
-                      className="min-h-[44px] py-2.5 rounded-xl font-mono-num text-xs sm:text-sm font-bold border cursor-pointer disabled:opacity-35 transition-all active:scale-[0.97]"
+                      className="min-h-[40px] py-2 rounded-xl font-mono-num text-xs sm:text-[13px] font-bold border cursor-pointer disabled:opacity-35 transition-all active:scale-[0.97]"
                       style={{
                         background: active
                           ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
@@ -353,7 +360,7 @@ export function MoneyWheelModal({
                         boxShadow: active ? '0 6px 16px rgba(245,183,39,0.28)' : 'none',
                       }}
                     >
-                      {formatCoins(amt)}
+                      {formatPresetLabel(amt)}
                     </button>
                   );
                 })}
@@ -364,7 +371,7 @@ export function MoneyWheelModal({
                     soundEngine.playTap();
                     setBet(balance);
                   }}
-                  className="min-h-[44px] py-2.5 rounded-xl font-mono-num text-xs sm:text-sm font-bold border cursor-pointer disabled:opacity-35 transition-all active:scale-[0.97]"
+                  className="min-h-[40px] py-2 rounded-xl font-mono-num text-xs sm:text-[13px] font-bold border cursor-pointer disabled:opacity-35 transition-all active:scale-[0.97]"
                   style={{
                     background:
                       safeBet === balance && balance > 0
@@ -381,13 +388,13 @@ export function MoneyWheelModal({
 
             {/* Selected Bet & Potential Max */}
             <div
-              className="rounded-2xl p-3.5 border border-[#f5b727]/28 flex items-center justify-between text-xs sm:text-sm font-mono-num"
+              className="rounded-2xl p-3.5 border border-[#f5b727]/28 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs sm:text-sm font-mono-num"
               style={{ background: 'linear-gradient(90deg, rgba(12,42,64,0.75) 0%, rgba(245,183,39,0.12) 100%)' }}
             >
-              <span className="text-sky-200/80">
+              <span className="text-sky-200/80 whitespace-nowrap">
                 {t.wheelBet}: <strong className="text-white">{formatCoins(safeBet)}</strong>
               </span>
-              <span className="text-[#fde047] font-extrabold">1000x★ = {formatCoins(safeBet * 1000)}</span>
+              <span className="text-[#fde047] font-extrabold whitespace-nowrap">100x★ = {formatCoins(safeBet * 100)}</span>
             </div>
 
             {/* Spin Action */}

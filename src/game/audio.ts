@@ -19,7 +19,8 @@ type SoundKey =
   | 'egg_collect'
   | 'hatch'
   | 'bite'
-  | 'lose';
+  | 'lose'
+  | 'jackpot';
 
 const SOUND_FILES: Record<SoundKey, string> = {
   tap: 'audio/tap.mp3',
@@ -40,6 +41,7 @@ const SOUND_FILES: Record<SoundKey, string> = {
   hatch: 'audio/hatch.mp3',
   bite: 'audio/bite.mp3',
   lose: 'audio/lose.mp3',
+  jackpot: 'audio/jackpot.mp3',
 };
 
 class AquariumAudio {
@@ -173,6 +175,10 @@ class AquariumAudio {
     window.setTimeout(() => this.playBuffer('coins_big', 0.52, 1.0), 180);
   }
 
+  public playJackpot(): void {
+    this.playBuffer('jackpot', 0.78, 1.0);
+  }
+
   public playLose(): void {
     this.playBuffer('lose', 0.44, 0.98);
   }
@@ -215,12 +221,12 @@ class AquariumAudio {
 
   public playCaseReveal(rarity: RarityId): void {
     if (rarity === 'gold') {
-      this.playBuffer('reveal_gold', 0.62, 1.0);
-      window.setTimeout(() => this.playBuffer('coins_big', 0.48, 1.0), 220);
+      this.playBuffer('jackpot', 0.82, 1.0);
+      window.setTimeout(() => this.playBuffer('reveal_gold', 0.42, 1.0), 120);
       return;
     }
     if (rarity === 'legendary') {
-      this.playBuffer('reveal_gold', 0.54, 1.05);
+      this.playBuffer('jackpot', 0.72, 1.04);
       return;
     }
     if (rarity === 'epic') {
