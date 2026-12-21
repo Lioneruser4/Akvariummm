@@ -66,6 +66,8 @@ export function CaseOpeningModal({
   );
   const winnerRarity = RARITIES[isFood ? winnerFood!.rarity : winnerSpecies!.rarity];
 
+  const winnerValue = isFood ? winnerFood!.packPrice : winnerSpecies!.sellPrice;
+
   useEffect(() => {
     setPhase('spinning');
     doneRef.current = false;
@@ -95,13 +97,13 @@ export function CaseOpeningModal({
       } else if (!doneRef.current) {
         doneRef.current = true;
         setPhase('revealed');
-        soundEngine.playCaseReveal(winnerRarity.id);
+        soundEngine.playCaseReveal(winnerRarity.id, winnerValue);
       }
     };
 
     rafRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [opening, fastSpin, winnerRarity.id]);
+  }, [opening, fastSpin, winnerRarity.id, winnerValue]);
 
   const skipSpin = () => {
     if (doneRef.current) return;
@@ -110,7 +112,7 @@ export function CaseOpeningModal({
     setOffsetX(opening.winnerIndex * STEP_W + CARD_W / 2 - containerW / 2);
     doneRef.current = true;
     setPhase('revealed');
-    soundEngine.playCaseReveal(winnerRarity.id);
+    soundEngine.playCaseReveal(winnerRarity.id, winnerValue);
   };
 
   return (

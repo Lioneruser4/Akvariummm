@@ -219,14 +219,18 @@ class AquariumAudio {
     this.playBuffer('case_tick', 0.65, rate);
   }
 
-  public playCaseReveal(rarity: RarityId): void {
+  public playCaseReveal(rarity: RarityId, itemValue = 0): void {
+    // 1-second max jackpot ding ONLY for 20.000₺+ ultra-rare drops!
+    if (itemValue >= 20000) {
+      this.playBuffer('jackpot', 0.85, 1.0);
+      return;
+    }
     if (rarity === 'gold') {
-      this.playBuffer('jackpot', 0.82, 1.0);
-      window.setTimeout(() => this.playBuffer('reveal_gold', 0.42, 1.0), 120);
+      this.playBuffer('reveal_gold', 0.65, 1.0);
       return;
     }
     if (rarity === 'legendary') {
-      this.playBuffer('jackpot', 0.72, 1.04);
+      this.playBuffer('reveal_gold', 0.56, 1.08);
       return;
     }
     if (rarity === 'epic') {

@@ -79,7 +79,7 @@ export function rollRarity(odds: CaseOdds, rng: () => number = Math.random): Rar
 }
 
 export function getEligibleFishForCase(caseDef: CaseDefinition): FishSpecies[] {
-  const minSell = Math.ceil(caseDef.price * (caseDef.minValueRatio ?? 0.8));
+  const minSell = Math.ceil(caseDef.price * (caseDef.minValueRatio ?? 0.5));
   const pool = caseDef.dropPool
     .map((id) => getSpeciesById(id))
     .filter((species) => species.sellPrice >= minSell);
@@ -89,7 +89,7 @@ export function getEligibleFishForCase(caseDef: CaseDefinition): FishSpecies[] {
 }
 
 export function getEligibleFoodForCase(caseDef: CaseDefinition): FoodDefinition[] {
-  const minPack = Math.ceil(caseDef.price * (caseDef.minValueRatio ?? 0.8));
+  const minPack = Math.ceil(caseDef.price * (caseDef.minValueRatio ?? 0.5));
   const pool = caseDef.dropPool
     .map((id) => getFoodById(id))
     .filter((food) => food.packPrice >= minPack);
@@ -107,6 +107,22 @@ export function getCaseMinReturnValue(caseDef: CaseDefinition): number {
   return Math.min(...list.map((s) => s.sellPrice));
 }
 
+function pickInversePriceWeighted<T>(
+  list: T[],
+  getPrice: (item: T) => number,
+  rng: () => number
+): T {
+  const weights = list.map((item) => 1 / Math.pow(Math.max(10, getPrice(item)), 1.35));
+  const total = weights.reduce((s, w) => s + w, 0);
+  const roll = Math.min(0.999999, Math.max(0, rng())) * total;
+  let acc = 0;
+  for (let i = 0; i < list.length; i++) {
+    acc += weights[i];
+    if (roll < acc) return list[i];
+  }
+  return list[0];
+}
+
 export function pickSpeciesForRarity(
   caseDef: CaseDefinition,
   rarity: RarityId,
@@ -115,10 +131,9 @@ export function pickSpeciesForRarity(
   const eligible = getEligibleFishForCase(caseDef);
   const pool = eligible.filter((species) => species.rarity === rarity);
   if (pool.length > 0) {
-    return pool[Math.floor(rng() * pool.length) % pool.length];
+    return pickInversePriceWeighted(pool, (s) => s.sellPrice, rng);
   }
-  // Never drop below minimum 80% value — pick from eligible pool instead of lower-value fallback!
-  return eligible[Math.floor(rng() * eligible.length) % eligible.length];
+  return pickInversePriceWeighted(eligible, (s) => s.sellPrice, rng);
 }
 
 export function pickFoodForRarity(
@@ -129,9 +144,9 @@ export function pickFoodForRarity(
   const eligible = getEligibleFoodForCase(caseDef);
   const pool = eligible.filter((food) => food.rarity === rarity);
   if (pool.length > 0) {
-    return pool[Math.floor(rng() * pool.length) % pool.length];
+    return pickInversePriceWeighted(pool, (f) => f.packPrice, rng);
   }
-  return eligible[Math.floor(rng() * eligible.length) % eligible.length];
+  return pickInversePriceWeighted(eligible, (f) => f.packPrice, rng);
 }
 
 export function createCaseOpening(
@@ -846,6 +861,21 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
     ? Math.max(1, Math.min(TANK_UPGRADES.length, Math.floor(obj.tankLevel)))
     : 1;
 
+  const decorTransforms: Record<string, { x: number; z: number; rotY: number }> = {};
+  if (obj.decorTransforms && typeof obj.decorTransforms === 'object') {
+    for (const [id, raw] of Object.entries(obj.decorTransforms as Record<string, unknown>)) {
+      if (!validDecors.has(id) || !raw || typeof raw !== 'object') continue;
+      const r = raw as Record<string, unknown>;
+      if (typeof r.x === 'number' && typeof r.z === 'number' && Number.isFinite(r.x) && Number.isFinite(r.z)) {
+        decorTransforms[id] = {
+          x: Math.max(-28, Math.min(28, r.x)),
+          z: Math.max(-4.5, Math.min(3.5, r.z)),
+          rotY: typeof r.rotY === 'number' && Number.isFinite(r.rotY) ? r.rotY : 0,
+        };
+      }
+    }
+  }
+
   return {
     version: SAVE_VERSION,
     profile,
@@ -859,6 +889,7 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
     foodInventory,
     ownedDecorIds,
     activeDecorIds,
+    decorTransforms,
     fish: Array.isArray(obj.fish) ? fish : fresh.fish,
     eggs,
     carcasses,

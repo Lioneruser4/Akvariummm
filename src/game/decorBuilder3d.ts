@@ -645,11 +645,33 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
     return { group: root };
   }
   if (def.kind === 'chest_lit') {
+    root.add(createFloorGlowDisc('#fbbf24', 2.8, 0.36));
     root.add(createTreasureChestLit());
     return { group: root };
   }
   if (def.kind === 'lighthouse_lit') {
+    root.add(createFloorGlowDisc('#fde047', 3.2, 0.3));
     const inst = createLighthouseLit();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
+  if (def.kind === 'led_arch_lit') {
+    const inst = createLedCoralArch();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
+  if (def.kind === 'pearl_lamp_lit') {
+    const inst = createPearlLamp();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
+  if (def.kind === 'volcano_lit') {
+    const inst = createNeonVolcano();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
+  if (def.kind === 'bubble_wall_lit') {
+    const inst = createBubbleWall();
     root.add(inst.group);
     return { group: root, update: inst.update };
   }
@@ -737,7 +759,336 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
       });
   }
 
+  // Add subtle additive glow pool for existing lit props (car_lit, house_lit, streetlight_lit, castle_lit)
+  if (def.isLit && !['chest_lit', 'lighthouse_lit', 'led_arch_lit', 'pearl_lamp_lit', 'volcano_lit', 'bubble_wall_lit'].includes(def.kind)) {
+    root.add(createFloorGlowDisc(def.accentColor || '#fde047', def.kind === 'castle_lit' ? 4.2 : 3.0, 0.32));
+  }
+
   return { group: root };
+}
+
+function createFloorGlowDisc(colorHex: string, radius = 3.0, opacity = 0.34): THREE.Mesh {
+  const tex = getDecorTex(`glow_disc_${colorHex}`, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    g.addColorStop(0, colorHex);
+    g.addColorStop(0.38, `${colorHex}88`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }, 128, 128);
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 2, radius * 2),
+    new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.05;
+  return m;
+}
+
+function createLedCoralArch(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(3.8, 0.44));
+  g.add(createFloorGlowDisc('#38bdf8', 4.0, 0.34));
+
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: '#2c3d4f',
+    roughness: 0.88,
+    metalness: 0.08,
+  });
+  const cyanMat = new THREE.MeshStandardMaterial({
+    color: '#7dd3fc',
+    emissive: '#06b6d4',
+    emissiveIntensity: 1.55,
+    roughness: 0.16,
+  });
+  const violetMat = new THREE.MeshStandardMaterial({
+    color: '#e879f9',
+    emissive: '#a855f7',
+    emissiveIntensity: 1.45,
+    roughness: 0.16,
+  });
+
+  // Natural volcanic stone arch
+  const archCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-2.6, 0.05, 0.0),
+    new THREE.Vector3(-2.1, 2.2, 0.15),
+    new THREE.Vector3(-0.9, 3.85, -0.1),
+    new THREE.Vector3(0.0, 4.1, 0.0),
+    new THREE.Vector3(0.9, 3.85, 0.1),
+    new THREE.Vector3(2.1, 2.2, -0.1),
+    new THREE.Vector3(2.6, 0.05, 0.0),
+  ]);
+  const arch = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 28, 0.62, 10, false), rockMat);
+  g.add(arch);
+
+  // Heavy reef plinths anchoring the arch
+  for (const side of [-2.55, 2.55]) {
+    const foot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), rockMat);
+    foot.scale.set(1.2, 0.55, 1.0);
+    foot.position.set(side, 0.35, 0);
+    g.add(foot);
+  }
+
+  // Glowing LED reef crystals along the arch
+  const crystalGeo = new THREE.OctahedronGeometry(0.26, 0);
+  crystalGeo.scale(0.65, 1.85, 0.65);
+  const crystals: THREE.Mesh[] = [];
+  for (let i = 0; i < 12; i++) {
+    const t = 0.08 + (i / 11) * 0.84;
+    const pt = archCurve.getPoint(t);
+    const mat = i % 2 === 0 ? cyanMat : violetMat;
+    const c = new THREE.Mesh(crystalGeo, mat);
+    c.position.set(pt.x, pt.y + 0.38, pt.z + (i % 2 === 0 ? 0.38 : -0.35));
+    c.rotation.set((Math.random() - 0.5) * 0.5, i * 0.6, (0.5 - t) * 1.1);
+    c.scale.setScalar(0.85 + (i % 3) * 0.25);
+    g.add(c);
+    crystals.push(c);
+  }
+
+  // Floating inner glow bubbles
+  const orbMat = new THREE.MeshBasicMaterial({ color: '#e0faff', transparent: true, opacity: 0.72 });
+  const orbs = Array.from({ length: 8 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), orbMat);
+    m.position.set(-1.6 + i * 0.45, 0.6 + (i % 3) * 0.9, (i % 2 - 0.5) * 0.4);
+    g.add(m);
+    return { m, baseX: m.position.x, phase: i * 1.1 };
+  });
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#38bdf8', 22, 16, 2);
+    p.position.set(0, 2.4, 0.5);
+    g.add(p);
+  }
+
+  return {
+    group: g,
+    update(elapsed: number) {
+      cyanMat.emissiveIntensity = 1.35 + Math.sin(elapsed * 2.1) * 0.35;
+      violetMat.emissiveIntensity = 1.3 + Math.cos(elapsed * 1.7) * 0.35;
+      for (const o of orbs) {
+        const y = ((elapsed * 0.85 + o.phase) % 3.4) + 0.4;
+        o.m.position.y = y;
+        o.m.position.x = o.baseX + Math.sin(elapsed * 2.2 + o.phase) * 0.14;
+      }
+    },
+  };
+}
+
+function createPearlLamp(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(2.2, 0.42));
+  g.add(createFloorGlowDisc('#fde68a', 3.0, 0.38));
+
+  const shellMat = new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    roughness: 0.34,
+    metalness: 0.14,
+  });
+  const innerMat = new THREE.MeshStandardMaterial({
+    color: '#fde6f3',
+    emissive: '#f9a8d4',
+    emissiveIntensity: 0.32,
+    roughness: 0.22,
+    metalness: 0.2,
+  });
+  const pearlMat = new THREE.MeshStandardMaterial({
+    color: '#fffbeb',
+    emissive: '#fbbf24',
+    emissiveIntensity: 1.55,
+    roughness: 0.08,
+    metalness: 0.25,
+  });
+
+  // Lower fluted clam shell
+  const lowShell = new THREE.Mesh(new THREE.SphereGeometry(1.18, 16, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), shellMat);
+  lowShell.scale.set(1.25, 0.65, 1.0);
+  lowShell.position.y = 0.72;
+  g.add(lowShell);
+
+  const lipRim = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.1, 8, 20), innerMat);
+  lipRim.rotation.x = Math.PI / 2;
+  lipRim.scale.set(1.25, 1.0, 1.0);
+  lipRim.position.y = 0.74;
+  g.add(lipRim);
+
+  // Open upper clam shell tilted back to showcase the glowing pearl
+  const topShell = new THREE.Mesh(new THREE.SphereGeometry(1.18, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), shellMat);
+  topShell.scale.set(1.25, 0.7, 1.0);
+  topShell.position.set(0, 0.85, -0.82);
+  topShell.rotation.x = -0.98;
+  g.add(topShell);
+
+  // Radiant glowing pearl core + halo
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.56, 20, 16), pearlMat);
+  pearl.position.set(0, 1.05, 0.05);
+  g.add(pearl);
+
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.86, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: '#fef08a',
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  halo.position.copy(pearl.position);
+  g.add(halo);
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#fde047', 24, 15, 2);
+    p.position.set(0, 1.6, 0.4);
+    g.add(p);
+  }
+
+  return {
+    group: g,
+    update(elapsed: number) {
+      const pulse = 1 + Math.sin(elapsed * 2.2) * 0.08;
+      halo.scale.setScalar(pulse);
+      pearlMat.emissiveIntensity = 1.4 + Math.sin(elapsed * 2.2) * 0.35;
+    },
+  };
+}
+
+function createNeonVolcano(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(3.2, 0.48));
+  g.add(createFloorGlowDisc('#f97316', 3.4, 0.38));
+
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: '#1e242b',
+    roughness: 0.9,
+    metalness: 0.08,
+  });
+  const lavaMat = new THREE.MeshStandardMaterial({
+    color: '#fdba74',
+    emissive: '#f97316',
+    emissiveIntensity: 1.9,
+    roughness: 0.2,
+  });
+
+  // Sculpted jagged basalt volcano cone
+  const coneGeo = new THREE.CylinderGeometry(0.68, 2.55, 3.6, 14, 4);
+  const pos = coneGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    const pz = pos.getZ(i);
+    const ridge = 1 + Math.sin(Math.atan2(pz, px) * 5 + py * 0.7) * 0.1;
+    pos.setX(i, px * ridge);
+    pos.setZ(i, pz * ridge);
+  }
+  coneGeo.computeVertexNormals();
+  const cone = new THREE.Mesh(coneGeo, rockMat);
+  cone.position.y = 1.8;
+  g.add(cone);
+
+  // Glowing crater magma pool
+  const crater = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 0.16, 12), lavaMat);
+  crater.position.y = 3.58;
+  g.add(crater);
+
+  // Molten lava streaks down 4 sides
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.3;
+    const streak = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.8, 0.1), lavaMat);
+    streak.position.set(Math.cos(a) * 1.15, 1.95, Math.sin(a) * 1.15);
+    streak.rotation.y = -a;
+    streak.rotation.z = Math.cos(a) * 0.44;
+    streak.rotation.x = Math.sin(a) * 0.44;
+    g.add(streak);
+  }
+
+  // Rising warm illuminated bubbles from crater
+  const bubMat = new THREE.MeshBasicMaterial({ color: '#fed7aa', transparent: true, opacity: 0.72 });
+  const bubs = Array.from({ length: 12 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.12 + (i % 3) * 0.04, 6, 6), bubMat);
+    m.position.set((Math.random() - 0.5) * 0.5, 3.8, (Math.random() - 0.5) * 0.5);
+    g.add(m);
+    return { m, phase: i * 0.42, speed: 1.6 + (i % 4) * 0.35, ox: (Math.random() - 0.5) * 0.42, oz: (Math.random() - 0.5) * 0.42 };
+  });
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#fb923c', 26, 16, 2);
+    p.position.set(0, 4.1, 0);
+    g.add(p);
+  }
+
+  return {
+    group: g,
+    update(elapsed: number) {
+      lavaMat.emissiveIntensity = 1.65 + Math.sin(elapsed * 3.1) * 0.45;
+      for (const b of bubs) {
+        const y = ((elapsed * b.speed + b.phase) % 5.6) + 3.6;
+        b.m.position.y = y;
+        b.m.position.x = b.ox + Math.sin(elapsed * 2.5 + b.phase) * 0.16;
+        b.m.position.z = b.oz + Math.cos(elapsed * 2.1 + b.phase) * 0.12;
+        const sc = 0.65 + ((y - 3.6) / 5.6) * 0.75;
+        b.m.scale.setScalar(sc);
+      }
+    },
+  };
+}
+
+function createBubbleWall(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(createFloorGlowDisc('#22d3ee', 3.4, 0.32));
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: '#1e293b',
+    roughness: 0.28,
+    metalness: 0.8,
+  });
+  const stripMat = new THREE.MeshStandardMaterial({
+    color: '#e0f2fe',
+    emissive: '#06b6d4',
+    emissiveIntensity: 2.0,
+    roughness: 0.12,
+  });
+
+  // Sleek anodized aluminum LED airstone bar
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.28, 0.56), frameMat);
+  bar.position.y = 0.14;
+  g.add(bar);
+
+  const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.1, 0.26), stripMat);
+  ledStrip.position.y = 0.3;
+  g.add(ledStrip);
+
+  // Curtain of crisp rising bubbles
+  const bubMat = new THREE.MeshBasicMaterial({ color: '#e0faff', transparent: true, opacity: 0.58 });
+  const bubCount = isMobileDevice ? 18 : 28;
+  const bubs = Array.from({ length: bubCount }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.08 + (i % 3) * 0.03, 6, 6), bubMat);
+    const bx = -2.45 + (i / Math.max(1, bubCount - 1)) * 4.9;
+    m.position.set(bx, 0.4, 0);
+    g.add(m);
+    return { m, bx, phase: Math.random() * 8.5, speed: 1.9 + Math.random() * 1.6 };
+  });
+
+  const rgbColor = new THREE.Color();
+  return {
+    group: g,
+    update(elapsed: number) {
+      // Smooth slow RGB aquarium cycle (cyan -> blue -> violet -> teal)
+      const hue = 0.5 + Math.sin(elapsed * 0.55) * 0.14;
+      rgbColor.setHSL(hue, 0.92, 0.58);
+      stripMat.emissive.copy(rgbColor);
+      stripMat.color.copy(rgbColor).lerp(new THREE.Color('#ffffff'), 0.45);
+      for (const b of bubs) {
+        b.m.position.y = ((elapsed * b.speed + b.phase) % 8.4) + 0.35;
+        b.m.position.x = b.bx + Math.sin(elapsed * 2.4 + b.phase) * 0.1;
+      }
+    },
+  };
 }
 
 // --- Shared single-context offscreen 3D thumbnail generator for ALL decorations ---
@@ -796,6 +1147,14 @@ async function buildDecorPreviewGroup(def: DecorDefinition): Promise<THREE.Group
     model = createTreasureChestLit();
   } else if (def.kind === 'lighthouse_lit') {
     model = createLighthouseLit().group;
+  } else if (def.kind === 'led_arch_lit') {
+    model = createLedCoralArch().group;
+  } else if (def.kind === 'pearl_lamp_lit') {
+    model = createPearlLamp().group;
+  } else if (def.kind === 'volcano_lit') {
+    model = createNeonVolcano().group;
+  } else if (def.kind === 'bubble_wall_lit') {
+    model = createBubbleWall().group;
   } else if (def.modelFile) {
     const gltf = await loadDecorGlb(def.modelFile);
     model = gltf.scene.clone(true);

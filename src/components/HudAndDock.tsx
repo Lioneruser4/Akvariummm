@@ -7,6 +7,7 @@ import {
   Fish,
   Home,
   Maximize2,
+  Move,
   Pause,
   ShoppingBag,
   Sparkles,
@@ -62,6 +63,7 @@ interface HudAndDockProps {
   onSellFish: (fishUid: string) => void;
   onBuyDecor: (decorId: string) => void;
   onToggleDecor: (decorId: string) => void;
+  onMoveDecor: (decorId?: string) => void;
   onOpenCase: (caseId: string) => void;
   onSellEgg: (eggUid: string) => void;
   onSellAllEggs: () => void;
@@ -99,6 +101,7 @@ export function HudAndDock({
   onSellFish,
   onBuyDecor,
   onToggleDecor,
+  onMoveDecor,
   onOpenCase,
   onSellEgg,
   onSellAllEggs,
@@ -634,24 +637,36 @@ export function HudAndDock({
                       </div>
                     </div>
 
-                    {nextTankTier ? (
-                      <button
-                        type="button"
-                        data-testid="upgrade-tank-btn"
-                        onClick={onUpgradeTank}
-                        className="px-4 py-2 rounded-xl text-xs font-display font-bold cursor-pointer whitespace-nowrap"
-                        style={{
-                          backgroundColor: save.balance >= nextTankTier.price ? '#38bdf8' : 'rgba(148,163,184,0.28)',
-                          color: save.balance >= nextTankTier.price ? '#041824' : '#cbd5e1',
-                        }}
-                      >
-                        {t.tankUpgradeBtn} · {formatCoins(nextTankTier.price)}
-                      </button>
-                    ) : (
-                      <span className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#fde047] bg-[#f5b727]/15 border border-[#f5b727]/35">
-                        {t.tankMax}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {save.activeDecorIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onMoveDecor(save.activeDecorIds[0])}
+                          className="px-3.5 py-2 rounded-xl text-xs font-display font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border border-[#38bdf8]/50 text-[#e0f2fe] bg-[#0ea5e9]/20 hover:bg-[#0ea5e9]/35"
+                        >
+                          <Move className="w-3.5 h-3.5 text-[#38bdf8]" />
+                          Eşyaları Taşı
+                        </button>
+                      )}
+                      {nextTankTier ? (
+                        <button
+                          type="button"
+                          data-testid="upgrade-tank-btn"
+                          onClick={onUpgradeTank}
+                          className="px-4 py-2 rounded-xl text-xs font-display font-bold cursor-pointer whitespace-nowrap"
+                          style={{
+                            backgroundColor: save.balance >= nextTankTier.price ? '#38bdf8' : 'rgba(148,163,184,0.28)',
+                            color: save.balance >= nextTankTier.price ? '#041824' : '#cbd5e1',
+                          }}
+                        >
+                          {t.tankUpgradeBtn} · {formatCoins(nextTankTier.price)}
+                        </button>
+                      ) : (
+                        <span className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#fde047] bg-[#f5b727]/15 border border-[#f5b727]/35">
+                          {t.tankMax}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -684,17 +699,29 @@ export function HudAndDock({
                           </div>
 
                           {owned ? (
-                            <button
-                              type="button"
-                              onClick={() => onToggleDecor(d.id)}
-                              className="w-full py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                              style={{
-                                backgroundColor: active ? '#4ade80' : 'rgba(255,255,255,0.14)',
-                                color: active ? '#041824' : '#e2f4ff',
-                              }}
-                            >
-                              {active ? t.ownedInTank : t.placeInTank}
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onToggleDecor(d.id)}
+                                className="flex-1 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                                style={{
+                                  backgroundColor: active ? '#4ade80' : 'rgba(255,255,255,0.14)',
+                                  color: active ? '#041824' : '#e2f4ff',
+                                }}
+                              >
+                                {active ? t.ownedInTank : t.placeInTank}
+                              </button>
+                              {active && (
+                                <button
+                                  type="button"
+                                  onClick={() => onMoveDecor(d.id)}
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 border border-[#38bdf8]/45 text-[#7dd3fc] bg-[#0ea5e9]/20 hover:bg-[#0ea5e9]/35 shrink-0"
+                                >
+                                  <Move className="w-3.5 h-3.5" />
+                                  Taşı
+                                </button>
+                              )}
+                            </div>
                           ) : (
                             <button
                               type="button"
@@ -745,7 +772,7 @@ export function HudAndDock({
                           <div className="font-display font-bold text-sm text-white">{caseDef.name}</div>
                           <div className="text-[11px] text-sky-200/70">{caseDef.subtitle}</div>
                           <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold text-emerald-300 border border-emerald-400/35 bg-emerald-950/50">
-                            Min. {formatCoins(getCaseMinReturnValue(caseDef))} (%80+)
+                            Min. {formatCoins(getCaseMinReturnValue(caseDef))} (%{Math.round((caseDef.minValueRatio ?? 0.5) * 100)}+)
                           </div>
                           <div className="mt-2 space-y-0.5 text-[10px] font-mono-num">
                             {stats.map((row) => (

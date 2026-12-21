@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, RotateCw, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, RotateCcw, RotateCw, Upload } from 'lucide-react';
 import { CaseOpeningModal } from './components/CaseOpeningModal';
 import { HudAndDock } from './components/HudAndDock';
 import { MoneyWheelModal, WheelSpinTicket } from './components/MoneyWheelModal';
 import { TitleScreen } from './components/TitleScreen';
 import { Aquarium3DController, createAquarium3D } from './game/aquarium3d';
 import { soundEngine } from './game/audio';
-import { formatCoins, getCaseById, getFoodById, getSpeciesById, getTankTier } from './game/catalog';
+import { formatCoins, getCaseById, getDecorById, getFoodById, getSpeciesById, getTankTier } from './game/catalog';
 import { LangCode, detectLanguage, getText } from './game/i18n';
 import {
   MAX_TANK_EGGS,
@@ -81,6 +81,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<DockTab>('none');
   const [dockHidden, setDockHidden] = useState(false);
   const [selectedFishUid, setSelectedFishUid] = useState<string | null>(null);
+  const [decorEditMode, setDecorEditMode] = useState(false);
+  const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const [activeCase, setActiveCase] = useState<CaseOpeningResult | null>(null);
   const [wheelOpen, setWheelOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
@@ -226,6 +228,64 @@ export default function App() {
     [showToast]
   );
 
+  const handleDecorSelectInWorld = useCallback((decorId: string | null) => {
+    setSelectedDecorId(decorId);
+  }, []);
+
+  const handleDecorMoveInWorld = useCallback((decorId: string, x: number, z: number, rotY: number) => {
+    setSave((prev) => ({
+      ...prev,
+      decorTransforms: {
+        ...(prev.decorTransforms ?? {}),
+        [decorId]: { x, z, rotY },
+      },
+    }));
+  }, []);
+
+  const handleToggleDecorEditMode = useCallback((next?: boolean, decorId?: string) => {
+    soundEngine.playTap();
+    setDecorEditMode((prev) => {
+      const enabled = next ?? !prev;
+      if (enabled) {
+        setActiveTab('none');
+        setSelectedFishUid(null);
+        setSelectedDecorId(decorId ?? saveRef.current.activeDecorIds[0] ?? null);
+      } else {
+        setSelectedDecorId(null);
+      }
+      return enabled;
+    });
+  }, []);
+
+  const handleNudgeDecor = useCallback((decorId: string, dx: number, dz: number, dRotY = 0) => {
+    soundEngine.playTap();
+    setSave((prev) => {
+      const def = getDecorById(decorId);
+      const tier = getTankTier(prev.tankLevel);
+      const cur = prev.decorTransforms?.[decorId] ?? { x: def.defaultX, z: def.defaultZ, rotY: 0 };
+      const limitX = Math.max(4, tier.worldHalfWidth - 2.2);
+      const nextX = Math.max(-limitX, Math.min(limitX, Number((cur.x + dx).toFixed(2))));
+      const nextZ = Math.max(-4.6, Math.min(3.0, Number((cur.z + dz).toFixed(2))));
+      const nextRotY = cur.rotY + dRotY;
+      return {
+        ...prev,
+        decorTransforms: {
+          ...(prev.decorTransforms ?? {}),
+          [decorId]: { x: nextX, z: nextZ, rotY: nextRotY },
+        },
+      };
+    });
+  }, []);
+
+  const handleResetDecorTransform = useCallback((decorId: string) => {
+    soundEngine.playTap();
+    setSave((prev) => {
+      const next = { ...(prev.decorTransforms ?? {}) };
+      delete next[decorId];
+      return { ...prev, decorTransforms: next };
+    });
+  }, []);
+
   // Mount flat-2D-camera 3D aquarium once
   useEffect(() => {
     const container = mountRef.current;
@@ -239,6 +299,8 @@ export default function App() {
         onWaterTapFeed: handleWaterTapFeed,
         onFishFedWithFood: handleFishFedWithFood,
         onSharkAttack: handleSharkAttack,
+        onDecorSelect: handleDecorSelectInWorld,
+        onDecorMove: handleDecorMoveInWorld,
       },
       saveRef.current.fish,
       saveRef.current.eggs,
@@ -258,6 +320,8 @@ export default function App() {
     handleWaterTapFeed,
     handleFishFedWithFood,
     handleSharkAttack,
+    handleDecorSelectInWorld,
+    handleDecorMoveInWorld,
   ]);
 
   useEffect(() => {
@@ -273,8 +337,12 @@ export default function App() {
   }, [save.carcasses]);
 
   useEffect(() => {
-    sceneRef.current?.syncDecorations(save.activeDecorIds);
-  }, [save.activeDecorIds]);
+    sceneRef.current?.syncDecorations(save.activeDecorIds, save.decorTransforms);
+  }, [save.activeDecorIds, save.decorTransforms]);
+
+  useEffect(() => {
+    sceneRef.current?.setDecorEditMode(decorEditMode, selectedDecorId);
+  }, [decorEditMode, selectedDecorId]);
 
   useEffect(() => {
     sceneRef.current?.setSelectedFish(selectedFishUid);
@@ -633,7 +701,10 @@ export default function App() {
           activeTab={activeTab}
           dockHidden={dockHidden}
           selectedFish={selectedFish}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            if (tab !== 'none') setDecorEditMode(false);
+            setActiveTab(tab);
+          }}
           onOpenWheel={() => setWheelOpen(true)}
           onRescueStarterFish={handleRescueStarterFish}
           onUpgradeTank={handleUpgradeTank}
@@ -654,6 +725,7 @@ export default function App() {
           onSellFish={handleSellFish}
           onBuyDecor={handleBuyDecor}
           onToggleDecor={(id) => setSave((p) => toggleDecor(p, id))}
+          onMoveDecor={(decorId) => handleToggleDecorEditMode(true, decorId)}
           onOpenCase={handleOpenCase}
           onSellEgg={handleSellEgg}
           onSellAllEggs={handleSellAllEggs}
@@ -661,6 +733,85 @@ export default function App() {
           onDiscardCarcass={handleCarcassClick}
           onCloseSelectedFish={() => setSelectedFishUid(null)}
         />
+      )}
+
+      {screenState === 'playing' && decorEditMode && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 px-3 py-2.5 rounded-2xl border border-[#38bdf8]/55 max-w-[96vw]"
+          style={{
+            bottom: 'max(92px, calc(env(safe-area-inset-bottom) + 84px))',
+            backgroundColor: 'rgba(5, 22, 36, 0.96)',
+            boxShadow: '0 14px 36px rgba(0,0,0,0.6)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-3 w-full text-xs">
+            <span className="font-display font-bold text-[#7dd3fc] truncate max-w-[180px]">
+              {selectedDecorId ? getDecorById(selectedDecorId).name : 'Sürüklemek için eşyaya dokun'}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleToggleDecorEditMode(false)}
+              className="px-3 py-1 rounded-xl text-[11px] font-extrabold bg-[#4ade80] text-[#041824] inline-flex items-center gap-1 cursor-pointer shrink-0 active:scale-[0.95]"
+            >
+              <Check className="w-3.5 h-3.5" />
+              Tamam
+            </button>
+          </div>
+          {selectedDecorId && (
+            <div className="flex items-center gap-1.5 flex-wrap justify-center">
+              <button
+                type="button"
+                aria-label="Sola taşı"
+                onClick={() => handleNudgeDecor(selectedDecorId, -1.2, 0)}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer active:scale-[0.94]"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="İleri taşı"
+                onClick={() => handleNudgeDecor(selectedDecorId, 0, -0.8)}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer active:scale-[0.94]"
+              >
+                <ArrowUp className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Geri taşı"
+                onClick={() => handleNudgeDecor(selectedDecorId, 0, 0.8)}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer active:scale-[0.94]"
+              >
+                <ArrowDown className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Sağa taşı"
+                onClick={() => handleNudgeDecor(selectedDecorId, 1.2, 0)}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer active:scale-[0.94]"
+              >
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Döndür"
+                onClick={() => handleNudgeDecor(selectedDecorId, 0, 0, Math.PI / 4)}
+                className="h-9 px-2.5 rounded-xl bg-[#0ea5e9]/25 hover:bg-[#0ea5e9]/40 border border-[#38bdf8]/40 text-[#7dd3fc] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer active:scale-[0.94]"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                Döndür
+              </button>
+              <button
+                type="button"
+                aria-label="Sıfırla"
+                onClick={() => handleResetDecorTransform(selectedDecorId)}
+                className="h-9 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-sky-100 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer active:scale-[0.94]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Sıfırla
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {wheelOpen && (

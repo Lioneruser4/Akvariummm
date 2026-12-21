@@ -160,9 +160,9 @@ test('case-exclusive fish cannot be bought in shop and free 5-fish rescue works 
   }
 });
 
-test('tank upgrades increase capacity and money wheel enforces 15 slices with 5 zeros and one 100x', () => {
-  assert.equal(WHEEL_SEGMENTS.length, 15);
-  assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 0).length, 5);
+test('tank upgrades increase capacity and money wheel enforces 16 slices with 3 zeros and one 100x', () => {
+  assert.equal(WHEEL_SEGMENTS.length, 16);
+  assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 0).length, 3);
   assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 100).length, 1);
 
   const start = { ...createInitialSaveState(), balance: 5000 };
@@ -174,13 +174,13 @@ test('tank upgrades increase capacity and money wheel enforces 15 slices with 5 
     assert.equal(up.state.balance, 4150);
   }
 
-  // Test hitting last slice (100x jackpot) via rng ~ 0.9999
+  // Test hitting last slice (1000x jackpot) via rng ~ 0.9999
   const jackpot = spinMoneyWheel(start, 100, () => 0.9999);
   assert.equal(jackpot.ok, true);
   if (jackpot.ok) {
-    assert.equal(jackpot.multiplier, 100);
-    assert.equal(jackpot.winAmount, 10000);
-    assert.equal(jackpot.state.balance, 5000 - 100 + 10000);
+    assert.equal(jackpot.multiplier, 1000);
+    assert.equal(jackpot.winAmount, 100000);
+    assert.equal(jackpot.state.balance, 5000 - 100 + 100000);
   }
 });
 

@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { assetUrl } from './paths';
-import { buildProceduralApexRig, getPatternTexture } from './proceduralSharks3d';
+import { buildProceduralApexRig } from './proceduralSharks3d';
 import { FishSpecies } from './types';
 
 export interface LoadedFishTemplate {
@@ -83,121 +83,127 @@ function smoothGeometryNormals(geo: THREE.BufferGeometry): void {
 function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecies): void {
   const n = mat.name.toLowerCase();
   const isEye = n.includes('eye');
+  const isLight = n.includes('light') || n.includes('belly') || n.includes('white') || n.includes('bottom');
+  const isDark = n.includes('dark') || n.includes('stripe') || n.includes('spot');
+  const isFin = n.includes('fin');
+  const isTeeth = n.includes('teeth') || n.includes('tooth');
+  const isGlow = n.includes('glow') || n.includes('lure');
 
   mat.flatShading = false;
 
   if (isEye) {
-    mat.roughness = 0.05;
-    mat.metalness = 0.14;
-    mat.envMapIntensity = 2.2;
+    mat.map = null;
+    mat.color.set('#090d14');
+    mat.roughness = 0.04;
+    mat.metalness = 0.25;
+    mat.envMapIntensity = 2.4;
+    mat.emissive.set('#000000');
     mat.needsUpdate = true;
     return;
   }
 
-  // Enrich slightly muted linear base colors exported in GLB packs
-  const hsl = { h: 0, s: 0, l: 0 };
-  mat.color.getHSL(hsl);
-  if (hsl.l > 0.02 && hsl.l < 0.72) {
-    const targetL = Math.min(0.66, hsl.l * 1.44);
-    const targetS = Math.min(0.95, hsl.s * 1.28);
-    mat.color.setHSL(hsl.h, targetS, targetL);
+  if (isTeeth) {
+    mat.map = null;
+    mat.color.set('#f8fafc');
+    mat.roughness = 0.28;
+    mat.metalness = 0.05;
+    mat.needsUpdate = true;
+    return;
   }
+
+  // Never smear 2D canvas stripes across UV-less Quaternius fish slots!
+  // Crisp, vivid, high-contrast per-slot coloring produces razor-sharp aquarium fish!
+  const pCol = new THREE.Color(species.primaryColor);
+  const sCol = new THREE.Color(species.secondaryColor);
 
   if (species.modelPattern === 'gold_metallic') {
-    mat.map = getPatternTexture('gold_metallic');
-    mat.color.set('#ffd558');
+    mat.map = null;
+    mat.color.set(isLight ? '#fef9c3' : isDark ? '#b45309' : '#facc15');
     mat.metalness = 0.88;
-    mat.roughness = 0.2;
-    mat.emissive = new THREE.Color('#78350f');
-    mat.emissiveIntensity = 0.24;
-  } else if (species.modelPattern === 'tiger') {
-    mat.map = getPatternTexture('tiger');
-    if (n.includes('light')) {
-      mat.color.set('#f5ede0');
-    } else {
-      mat.color.set('#d2b086');
-    }
-    mat.metalness = 0.14;
-    mat.roughness = 0.26;
-  } else if (species.modelPattern === 'mako') {
-    mat.map = getPatternTexture('mako');
-    if (n.includes('light')) {
-      mat.color.set('#f8fafc');
-    } else {
-      mat.color.set('#38bdf8');
-    }
-    mat.metalness = 0.28;
-    mat.roughness = 0.18;
-  } else if (species.modelPattern === 'megalodon') {
-    mat.map = getPatternTexture('megalodon');
-    if (n.includes('light')) {
-      mat.color.set('#cbd5e1');
-    } else {
-      mat.color.set('#475569');
-    }
-    mat.metalness = 0.2;
-    mat.roughness = 0.34;
-    mat.emissive = new THREE.Color('#0c4a6e');
-    mat.emissiveIntensity = 0.16;
-  } else if (species.modelPattern === 'flame_angel') {
-    mat.map = getPatternTexture('flame_angel');
-    mat.color.set('#fb923c');
-    mat.metalness = 0.22;
-    mat.roughness = 0.2;
-    mat.emissive = new THREE.Color('#7c2d12');
-    mat.emissiveIntensity = 0.16;
-  } else if (species.modelPattern === 'black_clown') {
-    mat.map = getPatternTexture('black_clown');
-    mat.color.set(n.includes('light') ? '#f8fafc' : '#334155');
-    mat.metalness = 0.18;
-    mat.roughness = 0.18;
-  } else if (species.modelPattern === 'kohaku_koi') {
-    mat.map = getPatternTexture('kohaku_koi');
-    mat.color.set('#fff1f2');
-    mat.metalness = 0.12;
-    mat.roughness = 0.2;
-  } else if (species.modelPattern === 'ruby_betta') {
-    mat.map = getPatternTexture('ruby_betta');
-    mat.color.set('#fb7185');
-    mat.metalness = 0.42;
-    mat.roughness = 0.18;
-    mat.emissive = new THREE.Color('#881337');
-    mat.emissiveIntensity = 0.2;
-  } else if (species.modelPattern === 'regal_butterfly') {
-    mat.map = getPatternTexture('regal_butterfly');
-    mat.color.set('#fef08a');
-    mat.metalness = 0.2;
-    mat.roughness = 0.22;
-  } else if (species.modelPattern === 'blue_marlin') {
-    mat.map = getPatternTexture('blue_marlin');
-    mat.color.set(n.includes('light') ? '#e0f2fe' : '#60a5fa');
-    mat.metalness = 0.45;
     mat.roughness = 0.16;
-  } else if (species.modelPattern === 'blacktip_shark') {
-    mat.map = getPatternTexture('blacktip_shark');
-    mat.color.set(n.includes('light') ? '#f8fafc' : '#a8a29e');
-    mat.metalness = 0.14;
-    mat.roughness = 0.28;
-  } else if (species.modelTint) {
-    const tint = new THREE.Color(species.modelTint);
-    mat.color.lerp(tint, 0.56);
-    mat.metalness = 0.28;
-    mat.roughness = 0.22;
-  } else {
-    // Sleek glossy wet-scale PBR finish
+    mat.emissive.set('#78350f');
+    mat.emissiveIntensity = 0.22;
+  } else if (species.modelPattern === 'tiger') {
+    mat.map = null;
+    mat.color.set(isLight ? '#f4efe6' : isDark ? '#291f14' : '#8d7252');
     mat.metalness = 0.12;
+    mat.roughness = 0.22;
+  } else if (species.modelPattern === 'mako') {
+    mat.map = null;
+    mat.color.set(isLight ? '#f8fafc' : isDark ? '#0f2d5e' : '#0284c7');
+    mat.metalness = 0.28;
+    mat.roughness = 0.16;
+  } else if (species.modelPattern === 'megalodon') {
+    mat.map = null;
+    mat.color.set(isLight ? '#e2e8f0' : isDark ? '#0f172a' : '#3b4f66');
+    mat.metalness = 0.2;
     mat.roughness = 0.26;
+    mat.emissive.set('#0c4a6e');
+    mat.emissiveIntensity = 0.12;
+  } else if (species.modelPattern === 'blacktip_shark') {
+    mat.map = null;
+    mat.color.set(isLight ? '#f8fafc' : isDark || isFin ? '#111827' : '#8d8676');
+    mat.metalness = 0.14;
+    mat.roughness = 0.22;
+  } else if (species.modelPattern === 'black_clown') {
+    mat.map = null;
+    mat.color.set(isLight ? '#ffffff' : isFin ? '#f97316' : '#111827');
+    mat.metalness = 0.12;
+    mat.roughness = 0.16;
+  } else if (species.modelPattern === 'flame_angel') {
+    mat.map = null;
+    mat.color.set(isDark ? '#1e3a8a' : isFin ? '#2563eb' : isLight ? '#fde047' : '#ff5a1f');
+    mat.metalness = 0.18;
+    mat.roughness = 0.16;
+  } else if (species.modelPattern === 'kohaku_koi') {
+    mat.map = null;
+    mat.color.set(isDark ? '#dc2626' : isFin ? '#fff7ed' : isLight ? '#ffffff' : '#ef4444');
+    mat.metalness = 0.1;
+    mat.roughness = 0.18;
+  } else if (species.modelPattern === 'ruby_betta') {
+    mat.map = null;
+    mat.color.set(isFin ? '#e11d48' : isDark ? '#3b0764' : isLight ? '#60a5fa' : '#dc2626');
+    mat.metalness = 0.42;
+    mat.roughness = 0.14;
+    mat.emissive.set('#881337');
+    mat.emissiveIntensity = 0.16;
+  } else if (species.modelPattern === 'regal_butterfly') {
+    mat.map = null;
+    mat.color.set(isDark ? '#1e3a8a' : isLight ? '#ffffff' : isFin ? '#f59e0b' : '#facc15');
+    mat.metalness = 0.16;
+    mat.roughness = 0.18;
+  } else if (species.modelPattern === 'blue_marlin') {
+    mat.map = null;
+    mat.color.set(isLight ? '#f1f5f9' : isDark ? '#172554' : isFin ? '#0284c7' : '#2563eb');
+    mat.metalness = 0.42;
+    mat.roughness = 0.14;
+  } else {
+    // Preserve native GLB material colors, enriched with vivid aquarium clarity & wet sheen!
+    const hsl = { h: 0, s: 0, l: 0 };
+    mat.color.getHSL(hsl);
+    if (hsl.l > 0.02 && hsl.l < 0.78) {
+      mat.color.setHSL(hsl.h, Math.min(0.98, hsl.s * 1.32), Math.min(0.72, hsl.l * 1.48));
+    }
+    if (species.modelTint) {
+      mat.color.lerp(new THREE.Color(species.modelTint), 0.55);
+    } else if (isFin && species.secondaryColor) {
+      mat.color.lerp(sCol, 0.25);
+    } else if (!isLight && !isDark && hsl.s < 0.05) {
+      mat.color.lerp(pCol, 0.35);
+    }
+    mat.metalness = 0.16;
+    mat.roughness = 0.18;
   }
 
-  if (species.emissiveColor && (n.includes('light') || n.includes('glow') || n.includes('lure'))) {
-    mat.emissive = new THREE.Color(species.emissiveColor);
-    mat.emissiveIntensity = 1.65;
+  if (species.emissiveColor && (isGlow || isLight)) {
+    mat.emissive.set(species.emissiveColor);
+    mat.emissiveIntensity = isGlow ? 1.85 : 0.45;
   } else if (!species.modelPattern) {
-    mat.emissive = mat.color.clone().multiplyScalar(0.08);
+    mat.emissive = mat.color.clone().multiplyScalar(0.11);
     mat.emissiveIntensity = 1.0;
   }
 
-  mat.envMapIntensity = isMobileDevice ? 0.9 : 1.2;
+  mat.envMapIntensity = isMobileDevice ? 1.15 : 1.45;
   mat.side = isMobileDevice ? THREE.FrontSide : THREE.DoubleSide;
   mat.needsUpdate = true;
 }

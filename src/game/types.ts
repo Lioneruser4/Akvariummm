@@ -98,7 +98,17 @@ export type DecorKind =
   | 'chest_lit'
   | 'boat_plain'
   | 'sail_ship'
-  | 'viking_boat';
+  | 'viking_boat'
+  | 'led_arch_lit'
+  | 'pearl_lamp_lit'
+  | 'volcano_lit'
+  | 'bubble_wall_lit';
+
+export interface DecorTransform {
+  x: number;
+  z: number;
+  rotY: number;
+}
 
 export interface DecorDefinition {
   id: string;
@@ -209,6 +219,7 @@ export interface GameSaveData {
   foodInventory: Record<string, number>;
   ownedDecorIds: string[];
   activeDecorIds: string[];
+  decorTransforms?: Record<string, DecorTransform>;
   fish: OwnedFish[];
   eggs: TankEgg[];
   carcasses: TankCarcass[];
