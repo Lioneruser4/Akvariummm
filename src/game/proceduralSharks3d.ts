@@ -90,6 +90,232 @@ export function getPatternTexture(pattern: NonNullable<FishSpecies['modelPattern
       ctx.lineTo(x, 60 + Math.sin(x * 0.08) * 6);
     }
     ctx.stroke();
+  } else if (pattern === 'flame_angel') {
+    const g = ctx.createLinearGradient(0, 0, 256, 128);
+    g.addColorStop(0, '#ea580c');
+    g.addColorStop(0.45, '#f97316');
+    g.addColorStop(0.85, '#dc2626');
+    g.addColorStop(1, '#b91c1c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Crisp dark vertical flame bars
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    for (let i = 0; i < 6; i++) {
+      const bx = 38 + i * 32;
+      ctx.beginPath();
+      ctx.ellipse(bx, 62, 7.5 + (i % 2) * 2, 48, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Electric cobalt fin margin stripes
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, 256, 8);
+    ctx.fillRect(0, 120, 256, 8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, 8, 256, 2.5);
+    ctx.fillRect(0, 117.5, 256, 2.5);
+  } else if (pattern === 'black_clown') {
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, 256, 128);
+    // Subtle dark-amber face tint at edges
+    const faceG = ctx.createLinearGradient(0, 0, 48, 0);
+    faceG.addColorStop(0, 'rgba(234, 88, 12, 0.72)');
+    faceG.addColorStop(1, 'rgba(17, 24, 39, 0)');
+    ctx.fillStyle = faceG;
+    ctx.fillRect(0, 0, 48, 128);
+    // Three iconic Darwin clownfish pearl-white saddle bars
+    const drawBand = (cx: number, w: number) => {
+      ctx.fillStyle = '#030712';
+      ctx.fillRect(cx - w / 2 - 4, 0, w + 8, 128);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(cx - w / 2, 0, w, 128);
+    };
+    drawBand(58, 20);
+    drawBand(132, 24);
+    drawBand(206, 16);
+  } else if (pattern === 'kohaku_koi') {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.6, '#f8fafc');
+    g.addColorStop(1, '#e2e8f0');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Bold organic crimson-vermilion hi koi patches
+    ctx.fillStyle = '#dc2626';
+    const patches = [
+      [34, 48, 30, 28, -0.25],
+      [98, 42, 42, 34, 0.18],
+      [158, 66, 36, 30, -0.15],
+      [212, 50, 26, 22, 0.3],
+      [62, 88, 20, 18, 0.1],
+    ];
+    for (const [px, py, rx, ry, rot] of patches) {
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(98, 42, 28, 20, 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pattern === 'ruby_betta') {
+    const g = ctx.createLinearGradient(0, 0, 256, 128);
+    g.addColorStop(0, '#7f1d1d');
+    g.addColorStop(0.38, '#dc2626');
+    g.addColorStop(0.7, '#e11d48');
+    g.addColorStop(1, '#4c1d95');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Iridescent overlapping ruby scales
+    ctx.strokeStyle = 'rgba(251, 113, 133, 0.42)';
+    ctx.lineWidth = 1.4;
+    for (let y = 0; y < 136; y += 10) {
+      const off = ((y / 10) % 2) * 8;
+      for (let x = -8; x < 264; x += 16) {
+        ctx.beginPath();
+        ctx.arc(x + off, y, 7, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.stroke();
+      }
+    }
+    // Electric royal blue fin sheen edge
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.35)';
+    ctx.fillRect(0, 0, 256, 14);
+    ctx.fillRect(0, 114, 256, 14);
+  } else if (pattern === 'regal_butterfly') {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#f59e0b');
+    g.addColorStop(0.42, '#facc15');
+    g.addColorStop(0.85, '#fef08a');
+    g.addColorStop(1, '#fef9c3');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Diagonal sapphire-blue & pearl stripes
+    ctx.lineWidth = 7;
+    for (let i = -2; i < 12; i++) {
+      const x = i * 26;
+      ctx.strokeStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 42, 128);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 6, 0);
+      ctx.lineTo(x + 48, 128);
+      ctx.stroke();
+      ctx.lineWidth = 7;
+    }
+    // Crisp dark eye-mask bar
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(28, 0, 16, 128);
+  } else if (pattern === 'blue_marlin') {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#1e3a8a');
+    g.addColorStop(0.28, '#2563eb');
+    g.addColorStop(0.55, '#38bdf8');
+    g.addColorStop(0.75, '#e0f2fe');
+    g.addColorStop(1, '#f8fafc');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Subtle iridescent pale cobalt vertical flank bars
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
+    for (let i = 0; i < 13; i++) {
+      ctx.fillRect(16 + i * 18, 18, 5, 58);
+    }
+  } else if (pattern === 'blacktip_shark') {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#6b6557');
+    g.addColorStop(0.45, '#9c927d');
+    g.addColorStop(0.65, '#f1ece2');
+    g.addColorStop(1, '#ffffff');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Iconic dark charcoal flank band + fin-tip accent
+    ctx.fillStyle = 'rgba(17, 24, 39, 0.85)';
+    ctx.fillRect(0, 0, 256, 10);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+    ctx.beginPath();
+    ctx.moveTo(40, 56);
+    ctx.lineTo(220, 48);
+    ctx.lineTo(220, 62);
+    ctx.lineTo(40, 74);
+    ctx.closePath();
+    ctx.fill();
+  } else if (pattern === 'discus_blue') {
+    const g = ctx.createRadialGradient(128, 64, 14, 128, 64, 128);
+    g.addColorStop(0, '#b45309');
+    g.addColorStop(0.5, '#c2410c');
+    g.addColorStop(0.85, '#7c2d12');
+    g.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Undulating electric turquoise royal discus striations
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 3.6;
+    for (let row = 8; row < 124; row += 10) {
+      ctx.beginPath();
+      for (let x = 0; x <= 256; x += 8) {
+        const y = row + Math.sin(x * 0.055 + row * 0.14) * 4.5;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+    ctx.lineWidth = 1.4;
+    for (let row = 13; row < 120; row += 20) {
+      ctx.beginPath();
+      for (let x = 0; x <= 256; x += 8) {
+        const y = row + Math.cos(x * 0.048 + row * 0.2) * 3.8;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (pattern === 'arowana_gold') {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#92400e');
+    g.addColorStop(0.32, '#d97706');
+    g.addColorStop(0.62, '#fbbf24');
+    g.addColorStop(1, '#fef08a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Overlapping 24k Asian Dragonfish scales
+    for (let y = 6; y < 128; y += 16) {
+      const off = ((y / 16) % 2) * 11;
+      for (let x = -11; x < 268; x += 22) {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+        ctx.beginPath();
+        ctx.arc(x + off, y, 9.5, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(120, 53, 15, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+    }
+  } else if (pattern === 'eagle_ray') {
+    const g = ctx.createRadialGradient(128, 64, 10, 128, 64, 138);
+    g.addColorStop(0, '#0f2547');
+    g.addColorStop(0.55, '#173664');
+    g.addColorStop(1, '#091529');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+    // Crisp white eagle-ray ocelli & spots
+    for (let i = 0; i < 64; i++) {
+      const px = ((i * 53 + 17) % 236) + 10;
+      const py = ((i * 31 + 11) % 108) + 10;
+      const r = 2.6 + (i % 4) * 1.1;
+      ctx.fillStyle = i % 5 === 0 ? 'rgba(224, 242, 254, 0.92)' : 'rgba(248, 250, 252, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, r * 1.15, r * 0.85, (i % 6) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (i % 4 === 0) {
+        ctx.fillStyle = '#0f2547';
+        ctx.beginPath();
+        ctx.ellipse(px, py, r * 0.48, r * 0.36, (i % 6) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   } else {
     const g = ctx.createLinearGradient(0, 0, 0, 128);
     g.addColorStop(0, '#1e293b');
@@ -176,11 +402,14 @@ export function buildProceduralApexRig(
     metalness: 0.2,
   });
 
-  // Shared tail & pectoral refs for silky procedural swimming motion
+  // Shared tail, wing & tentacle refs for silky procedural swimming motion
   const tailPivot = new THREE.Group();
   const midTailPivot = new THREE.Group();
   const leftPec = new THREE.Group();
   const rightPec = new THREE.Group();
+  const jellyBell = new THREE.Group();
+  const tentacleGroups: THREE.Group[] = [];
+  const dorsalFlutter = new THREE.Group();
 
   const applyShadow = (obj: THREE.Object3D) => {
     obj.traverse((child) => {
@@ -406,6 +635,541 @@ export function buildProceduralApexRig(
     tailPivot.add(tailMesh);
     midTailPivot.add(tailPivot);
     bodyPivot.add(midTailPivot);
+  } else if (pattern === 'discus_blue') {
+    const discMat = new THREE.MeshStandardMaterial({
+      map: getPatternTexture('discus_blue'),
+      roughness: 0.18,
+      metalness: 0.25,
+      envMapIntensity: 1.4,
+    });
+    const finMat = new THREE.MeshStandardMaterial({
+      color: '#0891b2',
+      emissive: '#0e7490',
+      emissiveIntensity: 0.22,
+      roughness: 0.24,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    });
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: '#e11d48',
+      roughness: 0.28,
+      metalness: 0.15,
+    });
+
+    // Laterally compressed high circular disc body
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 18), discMat);
+    hull.scale.set(0.28, 1.06, 1.08);
+    bodyPivot.add(hull);
+
+    // Subtle snout contour
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), discMat);
+    snout.scale.set(0.55, 0.78, 1.05);
+    snout.position.set(0, -0.02, 0.36);
+    bodyPivot.add(snout);
+
+    // Glowing ruby-ringed discus eyes
+    const rubyRingGeo = new THREE.TorusGeometry(0.036, 0.011, 8, 14);
+    rubyRingGeo.rotateY(Math.PI / 2);
+    const pupilGeo = new THREE.SphereGeometry(0.026, 8, 8);
+    const lr = new THREE.Mesh(rubyRingGeo, rimMat);
+    lr.position.set(0.072, 0.06, 0.25);
+    const rr = lr.clone();
+    rr.position.x = -0.072;
+    const le = new THREE.Mesh(pupilGeo, eyeMat);
+    le.position.set(0.078, 0.06, 0.25);
+    const re = le.clone();
+    re.position.x = -0.078;
+    bodyPivot.add(lr, rr, le, re);
+
+    // Sweeping curved dorsal & anal ribbon fins
+    const dorsalArc = createFinShapeGeo(
+      [
+        [0.2, 0.28],
+        [0.02, 0.44],
+        [-0.24, 0.46],
+        [-0.4, 0.34],
+        [-0.3, 0.18],
+        [0.14, 0.22],
+      ],
+      0.016
+    );
+    dorsalArc.rotateY(Math.PI / 2);
+    const dm = new THREE.Mesh(dorsalArc, finMat);
+    dm.position.set(0, 0.32, -0.08);
+    bodyPivot.add(dm);
+
+    const analArc = dm.clone();
+    analArc.scale.y = -0.92;
+    analArc.position.y = -0.3;
+    bodyPivot.add(analArc);
+
+    // Delicate trailing ventral filaments
+    const feelerGeo = new THREE.ConeGeometry(0.012, 0.28, 6);
+    const lf = new THREE.Mesh(feelerGeo, finMat);
+    lf.position.set(0.025, -0.38, 0.1);
+    lf.rotation.x = Math.PI - 0.36;
+    const rf = lf.clone();
+    rf.position.x = -0.025;
+    bodyPivot.add(lf, rf);
+
+    // Delicate side pectoral fins
+    const pecGeo = createFinShapeGeo(
+      [
+        [0, 0],
+        [0.16, -0.04],
+        [0.13, -0.14],
+        [0.02, -0.1],
+      ],
+      0.009
+    );
+    const lp = new THREE.Mesh(pecGeo, finMat);
+    lp.rotation.set(0, -0.45, 0);
+    leftPec.position.set(0.085, -0.04, 0.1);
+    leftPec.add(lp);
+    const rp = lp.clone();
+    rp.scale.x = -1;
+    rp.rotation.y = 0.45;
+    rightPec.position.set(-0.085, -0.04, 0.1);
+    rightPec.add(rp);
+    bodyPivot.add(leftPec, rightPec);
+
+    // Translucent fan tail
+    midTailPivot.position.set(0, 0, -0.35);
+    tailPivot.position.set(0, 0, -0.02);
+    const tailFan = createFinShapeGeo(
+      [
+        [0, 0.04],
+        [0.24, 0.2],
+        [0.28, 0],
+        [0.24, -0.2],
+        [0, -0.04],
+      ],
+      0.012
+    );
+    tailFan.rotateY(Math.PI / 2);
+    const tm = new THREE.Mesh(tailFan, finMat);
+    tm.position.set(0, 0, -0.14);
+    tailPivot.add(tm);
+    midTailPivot.add(tailPivot);
+    bodyPivot.add(midTailPivot);
+  } else if (pattern === 'arowana_gold') {
+    const scaleMat = new THREE.MeshStandardMaterial({
+      map: getPatternTexture('arowana_gold'),
+      color: '#fde68a',
+      roughness: 0.18,
+      metalness: 0.72,
+      emissive: '#78350f',
+      emissiveIntensity: 0.18,
+      envMapIntensity: 1.5,
+    });
+    const finMat = new THREE.MeshStandardMaterial({
+      color: '#f59e0b',
+      emissive: '#b45309',
+      emissiveIntensity: 0.24,
+      roughness: 0.28,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    });
+
+    // Sleek elongated muscular dragonfish body
+    const hull = new THREE.Mesh(createStreamlinedBodyGeo(1.08, 0.14, 1.38, 22, 16), scaleMat);
+    hull.scale.set(0.76, 1.0, 1.0);
+    bodyPivot.add(hull);
+
+    // Upturned dragon jaw
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.14), scaleMat);
+    jaw.position.set(0, 0.025, 0.49);
+    jaw.rotation.x = -0.35;
+    bodyPivot.add(jaw);
+
+    // Twin iconic chin barbels
+    const barbelGeo = new THREE.ConeGeometry(0.01, 0.14, 5);
+    const lb = new THREE.Mesh(barbelGeo, finMat);
+    lb.position.set(0.035, 0.025, 0.56);
+    lb.rotation.set(Math.PI * 0.42, 0.25, -0.2);
+    const rb = lb.clone();
+    rb.position.x = -0.035;
+    rb.rotation.y = -0.25;
+    rb.rotation.z = 0.2;
+    bodyPivot.add(lb, rb);
+
+    // Golden-rimmed glossy eyes
+    const irisMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.6, roughness: 0.2 });
+    const leRing = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), irisMat);
+    leRing.position.set(0.072, 0.065, 0.37);
+    const reRing = leRing.clone();
+    reRing.position.x = -0.072;
+    const le = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), eyeMat);
+    le.position.set(0.088, 0.065, 0.378);
+    const re = le.clone();
+    re.position.x = -0.088;
+    bodyPivot.add(leRing, reRing, le, re);
+
+    // Sweeping golden pectoral wing-fins
+    const pecGeo = createFinShapeGeo(
+      [
+        [0, 0],
+        [0.24, -0.04],
+        [0.28, -0.14],
+        [0.05, -0.08],
+      ],
+      0.01
+    );
+    const lp = new THREE.Mesh(pecGeo, finMat);
+    lp.rotation.set(Math.PI * 0.36, 0.28, -0.15);
+    leftPec.position.set(0.075, -0.065, 0.22);
+    leftPec.add(lp);
+    const rp = lp.clone();
+    rp.scale.x = -1;
+    rp.rotation.y = -0.28;
+    rp.rotation.z = 0.15;
+    rightPec.position.set(-0.075, -0.065, 0.22);
+    rightPec.add(rp);
+    bodyPivot.add(leftPec, rightPec);
+
+    // Rear rippling ribbon fins + fan tail
+    midTailPivot.position.set(0, 0, -0.2);
+    const dorsalRib = createFinShapeGeo(
+      [
+        [0.04, 0.09],
+        [0.34, 0.18],
+        [0.38, 0.08],
+        [0.04, 0.06],
+      ],
+      0.012
+    );
+    dorsalRib.rotateY(Math.PI / 2);
+    const dr = new THREE.Mesh(dorsalRib, finMat);
+    dr.position.set(0, 0.14, -0.16);
+    midTailPivot.add(dr);
+
+    const analRib = createFinShapeGeo(
+      [
+        [0.0, -0.07],
+        [0.36, -0.19],
+        [0.42, -0.07],
+        [0.0, -0.05],
+      ],
+      0.012
+    );
+    analRib.rotateY(Math.PI / 2);
+    const ar = new THREE.Mesh(analRib, finMat);
+    ar.position.set(0, -0.14, -0.14);
+    midTailPivot.add(ar);
+
+    const seg2 = new THREE.Mesh(createStreamlinedBodyGeo(0.26, 0.09, 1.35, 10, 10), scaleMat);
+    seg2.scale.set(0.7, 1, 1);
+    seg2.position.set(0, 0, -0.14);
+    midTailPivot.add(seg2);
+
+    tailPivot.position.set(0, 0, -0.26);
+    const fanGeo = createFinShapeGeo(
+      [
+        [0, 0.06],
+        [0.2, 0.18],
+        [0.26, 0],
+        [0.2, -0.18],
+        [0, -0.06],
+      ],
+      0.012
+    );
+    fanGeo.rotateY(Math.PI / 2);
+    const fan = new THREE.Mesh(fanGeo, finMat);
+    fan.position.set(0, 0, -0.12);
+    tailPivot.add(fan);
+    midTailPivot.add(tailPivot);
+    bodyPivot.add(midTailPivot);
+  } else if (pattern === 'seahorse_gold') {
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: '#f59e0b',
+      roughness: 0.3,
+      metalness: 0.28,
+      emissive: '#78350f',
+      emissiveIntensity: 0.14,
+      envMapIntensity: 1.25,
+    });
+    const ridgeMat = new THREE.MeshStandardMaterial({
+      color: '#fde047',
+      roughness: 0.28,
+      metalness: 0.35,
+    });
+    const finMat = new THREE.MeshStandardMaterial({
+      color: '#fef08a',
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.22,
+      side: THREE.DoubleSide,
+    });
+
+    // Iconic upright S-curve armored seahorse body
+    const spineCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.34, 0.08),
+      new THREE.Vector3(0, 0.18, 0.04),
+      new THREE.Vector3(0, 0.02, 0.11),
+      new THREE.Vector3(0, -0.16, 0.03),
+      new THREE.Vector3(0, -0.32, -0.04),
+      new THREE.Vector3(0, -0.42, 0.05),
+      new THREE.Vector3(0, -0.38, 0.14),
+      new THREE.Vector3(0, -0.3, 0.11),
+    ]);
+    const tubePts = spineCurve.getPoints(26);
+    const radii = [
+      0.085, 0.072, 0.068, 0.078, 0.095, 0.112, 0.122, 0.126, 0.125, 0.118,
+      0.106, 0.092, 0.078, 0.064, 0.054, 0.046, 0.04, 0.035, 0.03, 0.026,
+      0.022, 0.019, 0.016, 0.014, 0.012, 0.01, 0.008,
+    ];
+    for (let i = 0; i < tubePts.length - 1; i++) {
+      const r = radii[Math.min(i, radii.length - 1)];
+      const seg = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 10, 8),
+        i % 3 === 0 ? ridgeMat : bodyMat
+      );
+      seg.position.copy(tubePts[i]);
+      seg.scale.set(0.88, 0.96, 1.02);
+      bodyPivot.add(seg);
+    }
+
+    // Horse-like arched head & tubular snout pointing forward (+Z)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), bodyMat);
+    head.position.set(0, 0.36, 0.1);
+    head.scale.set(0.78, 0.9, 1.12);
+    bodyPivot.add(head);
+
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.038, 0.24, 10), bodyMat);
+    snout.rotation.x = Math.PI * 0.52;
+    snout.position.set(0, 0.34, 0.27);
+    bodyPivot.add(snout);
+
+    const snoutTip = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.007, 6, 10), ridgeMat);
+    snoutTip.position.set(0, 0.335, 0.39);
+    bodyPivot.add(snoutTip);
+
+    // Coronet crown
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.09, 6), ridgeMat);
+    crown.position.set(0, 0.46, 0.06);
+    crown.rotation.x = -0.3;
+    bodyPivot.add(crown);
+
+    // Glossy side eyes
+    const le = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
+    le.position.set(0.072, 0.38, 0.14);
+    const re = le.clone();
+    re.position.x = -0.072;
+    bodyPivot.add(le, re);
+
+    // Fluttering translucent dorsal fan fin
+    const dGeo = createFinShapeGeo(
+      [
+        [0, 0.08],
+        [0.14, 0.12],
+        [0.16, -0.04],
+        [0.02, -0.08],
+      ],
+      0.008
+    );
+    dGeo.rotateY(Math.PI / 2);
+    const dm = new THREE.Mesh(dGeo, finMat);
+    dm.position.set(0, 0, -0.06);
+    dorsalFlutter.position.set(0, -0.04, -0.03);
+    dorsalFlutter.add(dm);
+    bodyPivot.add(dorsalFlutter);
+
+    // Tiny ear-like pectoral fins
+    const earGeo = new THREE.CircleGeometry(0.045, 8);
+    const lp = new THREE.Mesh(earGeo, finMat);
+    lp.rotation.y = Math.PI * 0.4;
+    leftPec.position.set(0.078, 0.28, 0.02);
+    leftPec.add(lp);
+    const rp = lp.clone();
+    rp.rotation.y = -Math.PI * 0.4;
+    rightPec.position.set(-0.078, 0.28, 0.02);
+    rightPec.add(rp);
+    bodyPivot.add(leftPec, rightPec);
+  } else if (pattern === 'jellyfish_moon') {
+    const bellMat = new THREE.MeshStandardMaterial({
+      color: '#bae6fd',
+      emissive: '#38bdf8',
+      emissiveIntensity: 0.65,
+      roughness: 0.1,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.64,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const gonadMat = new THREE.MeshStandardMaterial({
+      color: '#f9a8d4',
+      emissive: '#ec4899',
+      emissiveIntensity: 0.95,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const tentMat = new THREE.MeshStandardMaterial({
+      color: '#e0f2fe',
+      emissive: '#67e8f9',
+      emissiveIntensity: 0.72,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+    });
+
+    // Translucent hemispherical dome bell
+    const domePts: THREE.Vector2[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const a = (i / 14) * (Math.PI * 0.56);
+      domePts.push(new THREE.Vector2(Math.sin(a) * 0.34, Math.cos(a) * 0.26));
+    }
+    const bellGeo = new THREE.LatheGeometry(domePts, 24);
+    const bellMesh = new THREE.Mesh(bellGeo, bellMat);
+    bellMesh.position.y = 0.08;
+    jellyBell.add(bellMesh);
+
+    // Subtle glowing bell rim ring
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.328, 0.014, 8, 28),
+      new THREE.MeshStandardMaterial({
+        color: '#e0f2fe',
+        emissive: '#38bdf8',
+        emissiveIntensity: 1.15,
+        transparent: true,
+        opacity: 0.78,
+      })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.03;
+    jellyBell.add(rim);
+
+    // Iconic 4-leaf clover glowing moon-jelly gonad rings inside the bell
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const gRing = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.015, 8, 16), gonadMat);
+      gRing.rotation.x = Math.PI / 2;
+      gRing.position.set(Math.cos(a) * 0.095, 0.14, Math.sin(a) * 0.095);
+      jellyBell.add(gRing);
+    }
+
+    bodyPivot.add(jellyBell);
+
+    // 4 frilly flowing oral arms
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const grp = new THREE.Group();
+      grp.position.set(Math.cos(a) * 0.06, 0.04, Math.sin(a) * 0.06);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(Math.cos(a) * 0.04, -0.18, Math.sin(a) * 0.04),
+        new THREE.Vector3(-Math.cos(a) * 0.03, -0.38, -Math.sin(a) * 0.03),
+        new THREE.Vector3(Math.cos(a) * 0.02, -0.58, Math.sin(a) * 0.02),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.022, 6, false), gonadMat);
+      arm.scale.set(0.6, 1, 1.3);
+      grp.add(arm);
+      bodyPivot.add(grp);
+      tentacleGroups.push(grp);
+    }
+
+    // 10 slender trailing tentacles around the bell edge
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const grp = new THREE.Group();
+      grp.position.set(Math.cos(a) * 0.3, 0.03, Math.sin(a) * 0.3);
+      const len = 0.42 + (i % 3) * 0.1;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(Math.cos(a) * 0.03, -len * 0.35, Math.sin(a) * 0.03),
+        new THREE.Vector3(-Math.cos(a) * 0.02, -len * 0.72, -Math.sin(a) * 0.02),
+        new THREE.Vector3(0, -len, 0),
+      ]);
+      const tMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.0085, 5, false), tentMat);
+      grp.add(tMesh);
+      bodyPivot.add(grp);
+      tentacleGroups.push(grp);
+    }
+  } else if (pattern === 'eagle_ray') {
+    const topMat = new THREE.MeshStandardMaterial({
+      map: getPatternTexture('eagle_ray'),
+      roughness: 0.24,
+      metalness: 0.18,
+      envMapIntensity: 1.3,
+    });
+    const bellyMat = new THREE.MeshStandardMaterial({
+      color: '#f1f5f9',
+      roughness: 0.32,
+      metalness: 0.04,
+    });
+
+    // Sleek central body
+    const core = new THREE.Mesh(createStreamlinedBodyGeo(0.76, 0.125, 0.56, 16, 12), topMat);
+    core.scale.set(1.25, 0.85, 1.0);
+    bodyPivot.add(core);
+    const belly = new THREE.Mesh(createStreamlinedBodyGeo(0.68, 0.11, 0.34, 12, 10), bellyMat);
+    belly.position.set(0, -0.045, 0.02);
+    belly.scale.set(1.2, 0.8, 1.0);
+    bodyPivot.add(belly);
+
+    // Iconic raised duckbill snout & head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), topMat);
+    head.position.set(0, 0.038, 0.32);
+    head.scale.set(1.0, 0.64, 1.35);
+    bodyPivot.add(head);
+
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), topMat);
+    snout.position.set(0, 0.012, 0.45);
+    snout.scale.set(1.05, 0.42, 1.2);
+    bodyPivot.add(snout);
+
+    const le = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
+    le.position.set(0.095, 0.052, 0.34);
+    const re = le.clone();
+    re.position.x = -0.095;
+    bodyPivot.add(le, re);
+
+    // Sweeping diamond wings (left & right animated flapping pivots)
+    const wingGeo = createFinShapeGeo(
+      [
+        [0, 0.22],
+        [0.14, 0.16],
+        [0.58, -0.1],
+        [0.44, -0.22],
+        [0.08, -0.28],
+        [0, -0.2],
+      ],
+      0.032
+    );
+    wingGeo.rotateX(Math.PI / 2);
+
+    const lw = new THREE.Mesh(wingGeo, topMat);
+    lw.position.set(0.28, -0.005, 0.02);
+    leftPec.position.set(0.06, 0, 0);
+    leftPec.add(lw);
+
+    const rw = lw.clone();
+    rw.scale.x = -1;
+    rw.position.set(-0.28, -0.005, 0.02);
+    rightPec.position.set(-0.06, 0, 0);
+    rightPec.add(rw);
+    bodyPivot.add(leftPec, rightPec);
+
+    // Long slender graceful whip tail
+    midTailPivot.position.set(0, 0, -0.3);
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, -0.01, -0.32),
+      new THREE.Vector3(0, 0.01, -0.68),
+      new THREE.Vector3(0, -0.015, -1.04),
+    ]);
+    const whip = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 14, 0.014, 6, false), topMat);
+    const tipGeo = new THREE.ConeGeometry(0.014, 0.18, 6);
+    tipGeo.rotateX(-Math.PI / 2);
+    const tip = new THREE.Mesh(tipGeo, topMat);
+    tip.position.set(0, -0.015, -1.12);
+    midTailPivot.add(whip, tip);
+    bodyPivot.add(midTailPivot);
   } else {
     // Abyssal Leviathan ★ — bioluminescent deep-sea dragon-shark
     const skinMat = new THREE.MeshStandardMaterial({
@@ -505,19 +1269,47 @@ export function buildProceduralApexRig(
     root,
     inner,
     update(dt: number, speedMult = 1) {
-      phase += dt * 4.4 * speedMult;
+      phase += dt * 4.2 * speedMult;
       const sway = Math.sin(phase);
-      if (isHorizontalTail) {
+      if (pattern === 'jellyfish_moon') {
+        const pulse = Math.sin(phase * 0.58);
+        const sx = 1 + pulse * 0.11;
+        const sy = 1 - pulse * 0.09;
+        jellyBell.scale.set(sx, sy, sx);
+        bodyPivot.position.y = Math.sin(phase * 0.58 - 0.5) * 0.07;
+        bodyPivot.rotation.z = Math.sin(phase * 0.25) * 0.08;
+        for (let i = 0; i < tentacleGroups.length; i++) {
+          const tg = tentacleGroups[i];
+          tg.rotation.x = Math.sin(phase * 0.65 + i * 0.7) * 0.14;
+          tg.rotation.z = Math.cos(phase * 0.55 + i * 0.9) * 0.12;
+        }
+      } else if (pattern === 'eagle_ray') {
+        const flap = Math.sin(phase * 0.65);
+        leftPec.rotation.z = flap * 0.34;
+        rightPec.rotation.z = -flap * 0.34;
+        bodyPivot.position.y = Math.sin(phase * 0.65 - 0.4) * 0.035;
+        bodyPivot.rotation.x = Math.cos(phase * 0.65) * 0.045;
+        midTailPivot.rotation.y = Math.sin(phase * 0.85) * 0.12;
+        midTailPivot.rotation.x = Math.sin(phase * 0.65 - 0.6) * 0.08;
+      } else if (pattern === 'seahorse_gold') {
+        bodyPivot.position.y = Math.sin(phase * 0.5) * 0.05;
+        bodyPivot.rotation.x = Math.sin(phase * 0.4) * 0.06;
+        dorsalFlutter.rotation.y = Math.sin(phase * 3.2) * 0.4;
+        leftPec.rotation.y = Math.sin(phase * 2.6) * 0.3;
+        rightPec.rotation.y = -Math.sin(phase * 2.6) * 0.3;
+      } else if (isHorizontalTail) {
         midTailPivot.rotation.x = sway * 0.14;
         tailPivot.rotation.x = Math.sin(phase - 0.7) * 0.24;
         bodyPivot.rotation.x = Math.sin(phase + 0.3) * 0.035;
+        leftPec.rotation.z = Math.sin(phase * 0.65) * 0.1;
+        rightPec.rotation.z = -Math.sin(phase * 0.65) * 0.1;
       } else {
-        midTailPivot.rotation.y = sway * 0.18;
-        tailPivot.rotation.y = Math.sin(phase - 0.75) * 0.28;
-        bodyPivot.rotation.y = Math.sin(phase + 0.4) * 0.045;
+        midTailPivot.rotation.y = sway * (pattern === 'discus_blue' ? 0.13 : 0.18);
+        tailPivot.rotation.y = Math.sin(phase - 0.75) * (pattern === 'arowana_gold' ? 0.3 : 0.24);
+        bodyPivot.rotation.y = Math.sin(phase + 0.4) * (pattern === 'arowana_gold' ? 0.055 : 0.038);
+        leftPec.rotation.z = Math.sin(phase * 0.85) * 0.14;
+        rightPec.rotation.z = -Math.sin(phase * 0.85) * 0.14;
       }
-      leftPec.rotation.z = Math.sin(phase * 0.65) * 0.1;
-      rightPec.rotation.z = -Math.sin(phase * 0.65) * 0.1;
     },
   };
 }

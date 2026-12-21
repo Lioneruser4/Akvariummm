@@ -48,7 +48,27 @@ export interface FishSpecies {
   emissiveColor?: string;
   modelFile: string; // relative path like 'models/fish/clownfish.glb' or 'procedural:orca'
   modelTint?: string;
-  modelPattern?: 'tiger' | 'mako' | 'gold_metallic' | 'obsidian_glow' | 'megalodon' | 'orca' | 'hammerhead' | 'leviathan';
+  modelPattern?:
+    | 'tiger'
+    | 'mako'
+    | 'gold_metallic'
+    | 'obsidian_glow'
+    | 'megalodon'
+    | 'orca'
+    | 'hammerhead'
+    | 'leviathan'
+    | 'discus_blue'
+    | 'arowana_gold'
+    | 'seahorse_gold'
+    | 'jellyfish_moon'
+    | 'eagle_ray'
+    | 'flame_angel'
+    | 'black_clown'
+    | 'kohaku_koi'
+    | 'ruby_betta'
+    | 'regal_butterfly'
+    | 'blue_marlin'
+    | 'blacktip_shark';
   modelForwardYaw?: number;
   description: string;
 }

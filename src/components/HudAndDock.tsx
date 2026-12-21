@@ -29,12 +29,11 @@ import {
   TANK_UPGRADES,
   TEMPERAMENT_LABELS,
   formatCoins,
-  formatRemainingLife,
   getFoodById,
   getSpeciesById,
   getTankTier,
 } from '../game/catalog';
-import { LangCode, formatHoursLoc, getText, rarityLabel, temperamentLabel } from '../game/i18n';
+import { LangCode, getText, rarityLabel, temperamentLabel } from '../game/i18n';
 import { getCaseDropStats, getCaseMinReturnValue, getFishSellValue } from '../game/rules';
 import { DockTab, GameSaveData, OwnedFish } from '../game/types';
 import { soundEngine } from '../game/audio';
@@ -117,15 +116,7 @@ export function HudAndDock({
   const hungryCount = save.fish.filter((f) => f.hunger < 35).length;
 
   return (
-    <div
-      className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between"
-      style={{
-        paddingTop: 'max(18px, calc(env(safe-area-inset-top) + 12px))',
-        paddingBottom: 'max(34px, calc(env(safe-area-inset-bottom) + 24px))',
-        paddingLeft: 'max(10px, env(safe-area-inset-left))',
-        paddingRight: 'max(10px, env(safe-area-inset-right))',
-      }}
-    >
+    <div className="hud-safe-shell fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
       {/* Top Compact Perimeter HUD */}
       <div className="shrink-0 flex items-start justify-between px-1 sm:px-3 pb-2 gap-2">
         <div
@@ -288,7 +279,6 @@ export function HudAndDock({
             </div>
             <div className="text-[11px] text-sky-100/85 space-y-0.5 font-mono-num flex-1">
               <div>{t.size}: <span className="text-[#38bdf8] font-bold">{selectedFish.growth.toFixed(2)}x</span></div>
-              <div>{t.lifespan}: <span className="text-[#fde047] font-semibold">{formatRemainingLife(selectedFish.hunger, activeSpecies.starvationHours)}</span></div>
               <div>{t.value}: <span className="text-[#4ade80] font-semibold">{formatCoins(getFishSellValue(selectedFish))}</span></div>
               <div>{t.hp}: {Math.round(selectedFish.hp)}/{activeSpecies.maxHp}</div>
             </div>
@@ -354,12 +344,9 @@ export function HudAndDock({
       {/* Touch-friendly 2D Zoom Controls (hidden while drawer is open so mobile cards stay unobstructed) */}
       {activeTab === 'none' && (
         <div
-          className="fixed right-3 sm:right-4 z-10 pointer-events-auto flex flex-col gap-2"
-          style={{
-            bottom: dockHidden
-              ? 'max(86px, calc(env(safe-area-inset-bottom) + 74px))'
-              : 'max(198px, calc(env(safe-area-inset-bottom) + 186px))',
-          }}
+          className={`fixed right-3 sm:right-4 z-10 pointer-events-auto flex flex-col gap-2 ${
+            dockHidden ? 'zoom-controls-dock-hidden' : 'zoom-controls-dock'
+          }`}
         >
           <button
             type="button"
@@ -523,11 +510,9 @@ export function HudAndDock({
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-sky-100/80 font-mono-num">
-                            <span className="text-[#fde047] font-semibold">{t.lifespan}: {formatHoursLoc(species.starvationHours, lang)}</span>
+                            <span>{t.sell}: <strong className="text-[#4ade80]">{formatCoins(species.sellPrice)}</strong></span>
                             <span className="text-white/30">·</span>
-                            <span>{t.sell}: {formatCoins(species.sellPrice)}</span>
-                            <span className="text-white/30">·</span>
-                            <span>{t.eggValue}: {formatCoins(species.eggValue)}</span>
+                            <span>{t.eggValue}: <strong className="text-sky-200">{formatCoins(species.eggValue)}</strong></span>
                           </div>
 
                           <button
@@ -906,7 +891,7 @@ export function HudAndDock({
                                 <span className="text-white/30">·</span>
                                 <span className="text-[#38bdf8]">{fish.growth.toFixed(2)}x</span>
                                 <span className="text-white/30">·</span>
-                                <span className="text-[#fde047]">{formatRemainingLife(fish.hunger, species.starvationHours)}</span>
+                                <span className="text-[#4ade80]">{formatCoins(sellVal)}</span>
                               </div>
                             </div>
                           </div>
@@ -985,7 +970,7 @@ export function HudAndDock({
           {!dockHidden && (
             <nav
               aria-label="Akvaryum araçları"
-              className="w-full max-w-[460px] sm:w-auto sm:max-w-none grid grid-cols-4 gap-1.5 sm:flex sm:items-center sm:gap-1.5 p-2 rounded-[22px] border border-sky-200/25"
+              className="dock-nav-bar p-2 rounded-[22px] border border-sky-200/25"
               style={{
                 background: 'linear-gradient(180deg, rgba(10, 38, 58, 0.96) 0%, rgba(4, 18, 30, 0.97) 100%)',
                 boxShadow: '0 14px 36px rgba(0,0,0,0.52), inset 0 1px 0 rgba(186,230,253,0.2)',
@@ -1045,7 +1030,7 @@ export function HudAndDock({
                   onSelectTab('none');
                   onOpenWheel();
                 }}
-                className="col-span-2 sm:col-span-1 flex flex-row items-center justify-center gap-2 min-h-[54px] sm:min-h-[46px] px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-display font-extrabold cursor-pointer whitespace-nowrap text-[#fffbeb] border border-[#fef08a]/65 active:scale-[0.95] transition-transform"
+                className="dock-wheel-span flex flex-row items-center justify-center gap-2 min-h-[54px] sm:min-h-[46px] px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-display font-extrabold cursor-pointer whitespace-nowrap text-[#fffbeb] border border-[#fef08a]/65 active:scale-[0.95] transition-transform"
                 style={{
                   background: 'linear-gradient(180deg, #f59e0b 0%, #b45309 100%)',
                   boxShadow: '0 6px 18px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(254, 240, 138, 0.45)',

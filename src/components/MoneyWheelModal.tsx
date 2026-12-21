@@ -20,8 +20,8 @@ interface MoneyWheelModalProps {
   onClose: () => void;
 }
 
-const SLICE_COUNT = WHEEL_SEGMENTS.length; // 10
-const SLICE_DEG = 360 / SLICE_COUNT; // 36°
+const SLICE_COUNT = WHEEL_SEGMENTS.length; // 15
+const SLICE_DEG = 360 / SLICE_COUNT; // 24°
 const BET_PRESETS = [50, 100, 250, 500, 1000];
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -262,7 +262,8 @@ export function MoneyWheelModal({
                 }}
               >
                 {slices.map(({ seg, i, path, midA, labelPos }) => {
-                  const isJackpot = seg.multiplier === 50;
+                  const isMythic = seg.multiplier >= 500;
+                  const isJackpot = seg.multiplier >= 50;
                   const isOneX = seg.multiplier === 1;
                   const isZero = seg.multiplier === 0;
                   return (
@@ -270,20 +271,20 @@ export function MoneyWheelModal({
                       <path
                         d={path}
                         fill={seg.color}
-                        stroke={isJackpot ? '#fde047' : 'rgba(255,255,255,0.26)'}
-                        strokeWidth={isJackpot ? 3 : 1.6}
+                        stroke={isMythic ? '#fef08a' : isJackpot ? '#fde047' : 'rgba(255,255,255,0.24)'}
+                        strokeWidth={isMythic ? 3.2 : isJackpot ? 2.4 : 1.4}
                       />
                       <text
                         x={labelPos.x}
                         y={labelPos.y}
-                        fill={isJackpot ? '#fef9c3' : isOneX ? '#ccfbf1' : isZero ? '#cbd5e1' : '#ffffff'}
-                        fontSize={isJackpot ? '16' : '15.5'}
+                        fill={isMythic ? '#fef08a' : isJackpot ? '#fef9c3' : isOneX ? '#ccfbf1' : isZero ? '#cbd5e1' : '#ffffff'}
+                        fontSize={seg.label.length >= 6 ? '10.8' : seg.label.length >= 5 ? '11.6' : '12.8'}
                         fontWeight="800"
                         fontFamily="JetBrains Mono, monospace"
                         textAnchor="middle"
                         dominantBaseline="middle"
-                        transform={`rotate(${midA}, ${labelPos.x}, ${labelPos.y})`}
-                        style={{ textShadow: '0 1px 4px rgba(0,0,0,0.55)' }}
+                        transform={`rotate(${midA - 90}, ${labelPos.x}, ${labelPos.y})`}
+                        style={{ textShadow: '0 1px 4px rgba(0,0,0,0.7)' }}
                       >
                         {seg.label}
                       </text>
@@ -386,7 +387,7 @@ export function MoneyWheelModal({
               <span className="text-sky-200/80">
                 {t.wheelBet}: <strong className="text-white">{formatCoins(safeBet)}</strong>
               </span>
-              <span className="text-[#fde047] font-extrabold">50x★ = {formatCoins(safeBet * 50)}</span>
+              <span className="text-[#fde047] font-extrabold">1000x★ = {formatCoins(safeBet * 1000)}</span>
             </div>
 
             {/* Spin Action */}

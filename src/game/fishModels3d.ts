@@ -139,6 +139,45 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
     mat.roughness = 0.34;
     mat.emissive = new THREE.Color('#0c4a6e');
     mat.emissiveIntensity = 0.16;
+  } else if (species.modelPattern === 'flame_angel') {
+    mat.map = getPatternTexture('flame_angel');
+    mat.color.set('#fb923c');
+    mat.metalness = 0.22;
+    mat.roughness = 0.2;
+    mat.emissive = new THREE.Color('#7c2d12');
+    mat.emissiveIntensity = 0.16;
+  } else if (species.modelPattern === 'black_clown') {
+    mat.map = getPatternTexture('black_clown');
+    mat.color.set(n.includes('light') ? '#f8fafc' : '#334155');
+    mat.metalness = 0.18;
+    mat.roughness = 0.18;
+  } else if (species.modelPattern === 'kohaku_koi') {
+    mat.map = getPatternTexture('kohaku_koi');
+    mat.color.set('#fff1f2');
+    mat.metalness = 0.12;
+    mat.roughness = 0.2;
+  } else if (species.modelPattern === 'ruby_betta') {
+    mat.map = getPatternTexture('ruby_betta');
+    mat.color.set('#fb7185');
+    mat.metalness = 0.42;
+    mat.roughness = 0.18;
+    mat.emissive = new THREE.Color('#881337');
+    mat.emissiveIntensity = 0.2;
+  } else if (species.modelPattern === 'regal_butterfly') {
+    mat.map = getPatternTexture('regal_butterfly');
+    mat.color.set('#fef08a');
+    mat.metalness = 0.2;
+    mat.roughness = 0.22;
+  } else if (species.modelPattern === 'blue_marlin') {
+    mat.map = getPatternTexture('blue_marlin');
+    mat.color.set(n.includes('light') ? '#e0f2fe' : '#60a5fa');
+    mat.metalness = 0.45;
+    mat.roughness = 0.16;
+  } else if (species.modelPattern === 'blacktip_shark') {
+    mat.map = getPatternTexture('blacktip_shark');
+    mat.color.set(n.includes('light') ? '#f8fafc' : '#a8a29e');
+    mat.metalness = 0.14;
+    mat.roughness = 0.28;
   } else if (species.modelTint) {
     const tint = new THREE.Color(species.modelTint);
     mat.color.lerp(tint, 0.56);
@@ -450,10 +489,14 @@ async function processThumbQueue() {
       rig.customUpdate(0.18, 1);
     }
 
-    if (sp.id === 'manta_ray') {
+    if (sp.id === 'manta_ray' || sp.id === 'spotted_eagle_ray') {
       thumbCam!.position.set(1.75, 1.05, 1.25);
       thumbCam!.lookAt(0, 0, 0);
       rig.root.rotation.set(0.12, 0.35, -0.08);
+    } else if (sp.id === 'moon_jellyfish') {
+      thumbCam!.position.set(2.05, -0.1, 0.42);
+      thumbCam!.lookAt(0, -0.12, 0);
+      rig.root.rotation.set(0.08, 0.2, 0);
     } else if (sp.modelFile.startsWith('procedural:')) {
       thumbCam!.position.set(2.15, 0.25, 0.45);
       thumbCam!.lookAt(0, 0, 0);
