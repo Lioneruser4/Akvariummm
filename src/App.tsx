@@ -603,8 +603,12 @@ export default function App() {
 
       {isPortraitMobile && (
         <div
-          className="fixed top-2 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-full text-[11px] font-semibold text-[#fde047] border border-[#f5b727]/50 flex items-center gap-1.5 pointer-events-none"
-          style={{ backgroundColor: 'rgba(6, 26, 40, 0.94)' }}
+          className="fixed left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full text-[11px] font-bold text-[#fde047] border border-[#f5b727]/50 flex items-center gap-1.5 pointer-events-none whitespace-nowrap"
+          style={{
+            top: 'max(10px, calc(env(safe-area-inset-top) + 4px))',
+            backgroundColor: 'rgba(6, 26, 40, 0.94)',
+            boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
+          }}
         >
           <RotateCw className="w-3.5 h-3.5" />
           {t.rotateHint}
@@ -683,134 +687,165 @@ export default function App() {
 
       {screenState === 'paused' && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(3, 14, 24, 0.76)' }}
+          className="fixed inset-0 z-40 flex items-center justify-center px-4 overflow-y-auto"
+          style={{
+            backgroundColor: 'rgba(2, 12, 22, 0.84)',
+            paddingTop: 'max(20px, calc(env(safe-area-inset-top) + 12px))',
+            paddingBottom: 'max(28px, calc(env(safe-area-inset-bottom) + 18px))',
+          }}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="w-full max-w-sm rounded-2xl p-6 border border-sky-200/22 text-center"
-            style={{ backgroundColor: 'rgba(6, 26, 40, 0.96)' }}
+            className="w-full max-w-sm rounded-3xl overflow-hidden border border-sky-200/26 text-center"
+            style={{
+              background: 'linear-gradient(180deg, rgba(10, 38, 60, 0.98) 0%, rgba(4, 18, 30, 0.99) 100%)',
+              boxShadow: '0 26px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(186,230,253,0.2)',
+            }}
           >
-            <h2 className="font-display font-bold text-2xl text-white mb-1">{t.menuTitle}</h2>
-            {save.profile && (
-              <p className="text-xs text-sky-200/75 mb-3">
-                {save.profile.name} · {t.permanentActive}
-              </p>
-            )}
-
-            {/* Language Selector */}
-            <div className="flex items-center justify-center gap-1.5 mb-4">
-              <span className="text-[11px] text-sky-200/70 mr-1">{t.languageLabel}:</span>
-              {(['tr', 'az', 'en'] as LangCode[]).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => handleSetLang(code)}
-                  className="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: lang === code ? '#f5b727' : 'rgba(255,255,255,0.1)',
-                    color: lang === code ? '#041824' : '#e2f4ff',
-                  }}
-                >
-                  {code.toUpperCase()}
-                </button>
-              ))}
+            <div
+              className="px-6 pt-6 pb-4 border-b border-sky-200/12"
+              style={{ background: 'linear-gradient(90deg, rgba(56,189,248,0.12) 0%, rgba(245,183,39,0.1) 100%)' }}
+            >
+              <h2 className="font-display font-extrabold text-2xl text-white tracking-tight">{t.menuTitle}</h2>
+              {save.profile && (
+                <p className="text-xs font-medium text-sky-200/80 mt-1">
+                  {save.profile.name} · {t.permanentActive}
+                </p>
+              )}
             </div>
 
-            {/* Graphics Quality Selector (Mobile Lag Relief!) */}
-            <div className="flex items-center justify-center gap-1.5 mb-3">
-              <span className="text-[11px] text-sky-200/70 mr-1">Grafik:</span>
-              {([
-                { id: 'low', label: 'Akıcı' },
-                { id: 'auto', label: 'Oto' },
-                { id: 'high', label: 'Yüksek' },
-              ] as const).map((opt) => (
+            <div className="p-5 space-y-3.5">
+              {/* Language Selector */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl p-2 bg-white/5 border border-sky-200/12">
+                <span className="text-xs font-semibold text-sky-200/80 pl-2">{t.languageLabel}</span>
+                <div className="flex items-center gap-1">
+                  {(['tr', 'az', 'en'] as LangCode[]).map((code) => {
+                    const active = lang === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => handleSetLang(code)}
+                        className="min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all active:scale-[0.95]"
+                        style={{
+                          background: active ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)' : 'rgba(255,255,255,0.06)',
+                          color: active ? '#041824' : '#e2f4ff',
+                        }}
+                      >
+                        {code.toUpperCase()}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Graphics Quality Selector (Mobile Lag Relief!) */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl p-2 bg-white/5 border border-sky-200/12">
+                <span className="text-xs font-semibold text-sky-200/80 pl-2">Grafik</span>
+                <div className="flex items-center gap-1">
+                  {([
+                    { id: 'low', label: 'Akıcı' },
+                    { id: 'auto', label: 'Oto' },
+                    { id: 'high', label: 'Yüksek' },
+                  ] as const).map((opt) => {
+                    const active = (save.qualityMode ?? 'auto') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playTap();
+                          setSave((prev) => ({ ...prev, qualityMode: opt.id }));
+                        }}
+                        className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all active:scale-[0.95]"
+                        style={{
+                          background: active ? 'linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%)' : 'rgba(255,255,255,0.06)',
+                          color: active ? '#041824' : '#e2f4ff',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div
+                className="rounded-2xl px-4 py-3 border border-emerald-400/35 flex items-center justify-between text-xs sm:text-sm"
+                style={{ background: 'linear-gradient(90deg, rgba(6,78,59,0.5) 0%, rgba(16,185,129,0.16) 100%)' }}
+              >
+                <span className="font-semibold text-emerald-100/90">Akvaryum Değeri</span>
+                <span className="font-mono-num font-extrabold text-emerald-300">{formatCoins(tankPortfolioValue)}</span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-2xl p-2.5 bg-white/6 border border-white/10">
+                  <div className="text-[11px] text-sky-200/75">{t.soldStat}</div>
+                  <div className="font-mono-num font-extrabold text-lg text-white mt-0.5">{save.totalFishSold}</div>
+                </div>
+                <div className="rounded-2xl p-2.5 bg-[#f5b727]/10 border border-[#f5b727]/25">
+                  <div className="text-[11px] text-amber-200/85">{t.casesStat}</div>
+                  <div className="font-mono-num font-extrabold text-lg text-[#fde047] mt-0.5">{save.totalCasesOpened}</div>
+                </div>
+                <div className="rounded-2xl p-2.5 bg-emerald-500/10 border border-emerald-400/25">
+                  <div className="text-[11px] text-emerald-200/85">{t.cleanedStat}</div>
+                  <div className="font-mono-num font-extrabold text-lg text-[#4ade80] mt-0.5">{save.totalCarcassesCleaned}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
                 <button
-                  key={opt.id}
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="min-h-[42px] py-2.5 rounded-xl text-xs font-bold text-sky-100 bg-white/8 hover:bg-white/16 border border-sky-200/18 inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-all"
+                >
+                  <Download className="w-4 h-4 text-[#38bdf8]" />
+                  {t.backupDownload}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="min-h-[42px] py-2.5 rounded-xl text-xs font-bold text-sky-100 bg-white/8 hover:bg-white/16 border border-sky-200/18 inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-all"
+                >
+                  <Upload className="w-4 h-4 text-[#38bdf8]" />
+                  {t.backupUpload}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={handleImportBackup}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
+                <button
                   type="button"
                   onClick={() => {
                     soundEngine.playTap();
-                    setSave((prev) => ({ ...prev, qualityMode: opt.id }));
+                    setScreenState('playing');
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+                  className="w-full min-h-[48px] py-3 rounded-2xl font-display font-extrabold text-base text-[#041824] border border-[#fef08a]/75 active:scale-[0.97] transition-transform cursor-pointer"
                   style={{
-                    backgroundColor: (save.qualityMode ?? 'auto') === opt.id ? '#38bdf8' : 'rgba(255,255,255,0.1)',
-                    color: (save.qualityMode ?? 'auto') === opt.id ? '#041824' : '#e2f4ff',
+                    background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+                    boxShadow: '0 8px 22px rgba(245,183,39,0.32)',
                   }}
                 >
-                  {opt.label}
+                  {t.resume}
                 </button>
-              ))}
-            </div>
-
-            <div className="rounded-lg px-3 py-2 mb-3 bg-emerald-950/40 border border-emerald-400/25 flex items-center justify-between text-xs">
-              <span className="text-emerald-200/80">Akvaryum Değeri</span>
-              <span className="font-mono-num font-bold text-emerald-300">{formatCoins(tankPortfolioValue)}</span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
-              <div className="rounded-lg p-2 bg-white/5">
-                <div className="text-sky-200/70">{t.soldStat}</div>
-                <div className="font-mono-num font-bold text-base text-white">{save.totalFishSold}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    setScreenState('title');
+                  }}
+                  className="w-full min-h-[42px] py-2.5 rounded-2xl font-bold text-sm text-sky-100/85 hover:text-white bg-white/6 hover:bg-white/12 border border-white/10 active:scale-[0.97] transition-all cursor-pointer"
+                >
+                  {t.home}
+                </button>
               </div>
-              <div className="rounded-lg p-2 bg-white/5">
-                <div className="text-sky-200/70">{t.casesStat}</div>
-                <div className="font-mono-num font-bold text-base text-[#fde047]">{save.totalCasesOpened}</div>
-              </div>
-              <div className="rounded-lg p-2 bg-white/5">
-                <div className="text-sky-200/70">{t.cleanedStat}</div>
-                <div className="font-mono-num font-bold text-base text-[#4ade80]">{save.totalCarcassesCleaned}</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="py-2 rounded-lg text-xs font-semibold text-sky-100 bg-white/10 hover:bg-white/20 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {t.backupDownload}
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="py-2 rounded-lg text-xs font-semibold text-sky-100 bg-white/10 hover:bg-white/20 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                {t.backupUpload}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json"
-                className="hidden"
-                onChange={handleImportBackup}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playTap();
-                  setScreenState('playing');
-                }}
-                className="w-full py-2.5 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#f5b727] hover:bg-[#fbcc50] cursor-pointer"
-              >
-                {t.resume}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playTap();
-                  setScreenState('title');
-                }}
-                className="w-full py-2 rounded-xl font-semibold text-sm text-sky-200/80 hover:text-white hover:bg-white/10 cursor-pointer"
-              >
-                {t.home}
-              </button>
             </div>
           </div>
         </div>
@@ -819,8 +854,12 @@ export default function App() {
       {toast && (
         <div
           key={toast.id}
-          className="toast-anim fixed top-16 left-1/2 z-50 pointer-events-none px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white border border-sky-200/30 whitespace-nowrap"
-          style={{ backgroundColor: 'rgba(6, 26, 40, 0.94)', boxShadow: '0 8px 24px rgba(0,0,0,0.45)' }}
+          className="toast-anim fixed left-1/2 z-50 pointer-events-none px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-white border border-sky-200/32 whitespace-nowrap"
+          style={{
+            top: 'max(78px, calc(env(safe-area-inset-top) + 68px))',
+            backgroundColor: 'rgba(6, 26, 40, 0.96)',
+            boxShadow: '0 10px 26px rgba(0,0,0,0.5)',
+          }}
         >
           {toast.text}
         </div>

@@ -1350,25 +1350,20 @@ export interface WheelSegment {
 }
 
 /**
- * 15 slices total: EXACTLY 5 are 0x (1 in 3!), plus 1.5x, 2x, 3x, 5x, 10x,
- * and EXACTLY ONE rare 100x ★ jackpot slice!
+ * 10 large readable slices: EXACTLY 2× 0x, 1× 1x, plus 2x, 3x, 5x, 10x,
+ * and EXACTLY ONE rare 50x ★ jackpot slice!
  */
 export const WHEEL_SEGMENTS: WheelSegment[] = [
-  { multiplier: 0, label: '0x', color: '#334155', weight: 10 },
-  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 14 },
-  { multiplier: 2, label: '2x', color: '#2563eb', weight: 9 },
-  { multiplier: 0, label: '0x', color: '#1e293b', weight: 10 },
-  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 14 },
-  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 5 },
-  { multiplier: 0, label: '0x', color: '#334155', weight: 10 },
-  { multiplier: 2, label: '2x', color: '#1d4ed8', weight: 9 },
+  { multiplier: 0, label: '0x', color: '#334155', weight: 18 },
+  { multiplier: 2, label: '2x', color: '#2563eb', weight: 10 },
+  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 4.5 },
+  { multiplier: 1, label: '1x', color: '#0d9488', weight: 30.25 },
   { multiplier: 5, label: '5x', color: '#c026d3', weight: 3 },
-  { multiplier: 0, label: '0x', color: '#1e293b', weight: 10 },
-  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 14 },
-  { multiplier: 10, label: '10x', color: '#dc2626', weight: 1.6 },
-  { multiplier: 0, label: '0x', color: '#334155', weight: 10 },
-  { multiplier: 2, label: '2x', color: '#2563eb', weight: 9 },
-  { multiplier: 100, label: '100x★', color: '#d97706', weight: 0.4 },
+  { multiplier: 0, label: '0x', color: '#1e293b', weight: 18 },
+  { multiplier: 2, label: '2x', color: '#1d4ed8', weight: 10 },
+  { multiplier: 10, label: '10x', color: '#dc2626', weight: 1.4 },
+  { multiplier: 3, label: '3x', color: '#6d28d9', weight: 4.5 },
+  { multiplier: 50, label: '50x★', color: '#d97706', weight: 0.35 },
 ];
 
 export const SHOP_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => !f.caseOnly);

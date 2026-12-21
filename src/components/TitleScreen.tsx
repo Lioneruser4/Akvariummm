@@ -30,7 +30,13 @@ export function TitleScreen({ profile, needsLogin, lang, onSetLang, onLogin, onS
   };
 
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-6 md:p-12">
+    <div
+      className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between px-6 md:px-12"
+      style={{
+        paddingTop: 'max(24px, calc(env(safe-area-inset-top) + 18px))',
+        paddingBottom: 'max(32px, calc(env(safe-area-inset-bottom) + 22px))',
+      }}
+    >
       <div
         className="fixed inset-0 -z-10 pointer-events-none"
         style={{
@@ -40,16 +46,23 @@ export function TitleScreen({ profile, needsLogin, lang, onSetLang, onLogin, onS
       />
 
       {/* Compact TR / AZ / EN Switcher */}
-      <div className="fixed top-4 right-4 z-30 pointer-events-auto flex items-center gap-1 p-1 rounded-xl border border-sky-200/20" style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}>
+      <div
+        className="fixed right-4 z-30 pointer-events-auto flex items-center gap-1 p-1 rounded-2xl border border-sky-200/24"
+        style={{
+          top: 'max(18px, calc(env(safe-area-inset-top) + 12px))',
+          background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
+          boxShadow: '0 8px 20px rgba(0,0,0,0.36)',
+        }}
+      >
         {LANG_OPTIONS.map((opt) => (
           <button
             key={opt.code}
             type="button"
             onClick={() => onSetLang(opt.code)}
-            className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors"
+            className="min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all active:scale-[0.95]"
             style={{
-              backgroundColor: lang === opt.code ? '#f5b727' : 'transparent',
-              color: lang === opt.code ? '#041824' : '#cfe9f8',
+              background: lang === opt.code ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)' : 'transparent',
+              color: lang === opt.code ? '#041824' : '#d5eefc',
             }}
           >
             {opt.label}
@@ -136,7 +149,11 @@ export function TitleScreen({ profile, needsLogin, lang, onSetLang, onLogin, onS
               type="button"
               data-start="true"
               onClick={onStart}
-              className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-display font-bold text-lg tracking-wide text-[#062030] bg-[#f5b727] hover:bg-[#fbcc50] active:scale-[0.98] transition-all cursor-pointer shadow-[0_8px_28px_rgba(245,183,39,0.34)] whitespace-nowrap"
+              className="inline-flex items-center gap-2.5 px-9 py-4 rounded-2xl font-display font-extrabold text-lg tracking-wide text-[#041824] border border-[#fef08a]/75 active:scale-[0.97] transition-all cursor-pointer whitespace-nowrap"
+              style={{
+                background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+                boxShadow: '0 10px 30px rgba(245,183,39,0.38), inset 0 1px 0 rgba(255,255,255,0.55)',
+              }}
             >
               <Play className="w-5 h-5 fill-current" />
               {t.play}

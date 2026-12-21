@@ -20,8 +20,8 @@ interface MoneyWheelModalProps {
   onClose: () => void;
 }
 
-const SLICE_COUNT = WHEEL_SEGMENTS.length; // 15
-const SLICE_DEG = 360 / SLICE_COUNT; // 24°
+const SLICE_COUNT = WHEEL_SEGMENTS.length; // 10
+const SLICE_DEG = 360 / SLICE_COUNT; // 36°
 const BET_PRESETS = [50, 100, 250, 500, 1000];
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -154,33 +154,45 @@ export function MoneyWheelModal({
     <div
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto overscroll-contain touch-pan-y"
-      style={{ backgroundColor: 'rgba(3, 14, 24, 0.86)' }}
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center px-3 sm:px-5 overflow-y-auto overscroll-contain touch-pan-y"
+      style={{
+        backgroundColor: 'rgba(2, 12, 22, 0.9)',
+        paddingTop: 'max(18px, calc(env(safe-area-inset-top) + 12px))',
+        paddingBottom: 'max(28px, calc(env(safe-area-inset-bottom) + 18px))',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={t.wheelTitle}
     >
       <div
-        className="my-auto w-full max-w-3xl max-h-[94dvh] rounded-2xl border border-[#f5b727]/45 flex flex-col overflow-hidden"
+        className="my-auto w-full max-w-3xl max-h-full rounded-3xl border border-[#f5b727]/50 flex flex-col overflow-hidden"
         style={{
-          backgroundColor: 'rgba(6, 24, 38, 0.98)',
-          boxShadow: '0 24px 70px rgba(0,0,0,0.68)',
+          background: 'linear-gradient(180deg, rgba(10, 38, 60, 0.99) 0%, rgba(5, 20, 34, 0.99) 100%)',
+          boxShadow: '0 26px 76px rgba(0,0,0,0.72), inset 0 1px 0 rgba(253, 224, 71, 0.25)',
         }}
       >
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-5 py-3 border-b border-white/10">
-          <div className="flex items-center gap-2.5">
-            <Disc3 className={`w-5 h-5 text-[#f5b727] ${spinning ? 'animate-spin' : ''}`} />
-            <div>
-              <h2 className="font-display font-bold text-base sm:text-lg text-white leading-tight">
+        <div
+          className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-sky-200/12"
+          style={{ background: 'linear-gradient(90deg, rgba(245,183,39,0.12) 0%, rgba(14,165,233,0.06) 100%)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#f5b727]/18 border border-[#f5b727]/40 shrink-0">
+              <Disc3 className={`w-5 h-5 text-[#fde047] ${spinning ? 'animate-spin' : ''}`} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-white leading-tight truncate">
                 {t.wheelTitle}
               </h2>
-              <p className="text-[11px] text-sky-200/75">{t.wheelSubtitle}</p>
+              <p className="text-[11px] sm:text-xs text-sky-200/80 truncate">{t.wheelSubtitle}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/8 border border-white/10">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2">
+            <div
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#f5b727]/35"
+              style={{ backgroundColor: 'rgba(6, 24, 38, 0.85)' }}
+            >
               <CoinSvg className="w-4 h-4" />
               <span className="font-mono-num font-bold text-xs sm:text-sm text-[#fde047]">
                 {formatCoins(balance)}
@@ -194,7 +206,7 @@ export function MoneyWheelModal({
               }}
               disabled={spinning}
               aria-label={t.close}
-              className="p-1.5 rounded-lg text-sky-200/80 hover:text-white hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100/85 hover:text-white bg-white/8 hover:bg-white/15 border border-white/10 disabled:opacity-40 cursor-pointer transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -204,33 +216,43 @@ export function MoneyWheelModal({
         {/* Body: landscape side-by-side */}
         <div
           data-testid="wheel-modal-scroll"
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y drawer-scroll p-3.5 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start justify-center gap-4 sm:gap-7"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y drawer-scroll p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-8"
         >
           {/* Wheel Canvas */}
-          <div className="relative w-[250px] h-[250px] sm:w-[276px] sm:h-[276px] lg:w-[310px] lg:h-[310px] shrink-0 select-none">
+          <div className="relative w-[258px] h-[258px] sm:w-[288px] sm:h-[288px] lg:w-[320px] lg:h-[320px] shrink-0 select-none">
             {/* Top Golden Pointer Arrow */}
             <div
-              className="absolute left-1/2 -top-2.5 z-20 transition-transform duration-75"
+              className="absolute left-1/2 -top-3 z-20 transition-transform duration-75 drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
               style={{
-                transform: `translateX(-50%) rotate(${pointerBounce ? -12 : 0}deg)`,
+                transform: `translateX(-50%) rotate(${pointerBounce ? -13 : 0}deg)`,
                 transformOrigin: '50% 6px',
               }}
             >
-              <svg width="32" height="36" viewBox="0 0 32 36">
+              <svg width="36" height="40" viewBox="0 0 36 40">
                 <path
-                  d="M16 34 L3 8 Q16 0 29 8 Z"
+                  d="M18 38 L3 9 Q18 0 33 9 Z"
                   fill="#fde047"
                   stroke="#78350f"
-                  strokeWidth="2.6"
+                  strokeWidth="2.8"
                 />
-                <circle cx="16" cy="11" r="3.5" fill="#92400e" />
+                <circle cx="18" cy="12" r="4" fill="#92400e" />
+                <circle cx="18" cy="11" r="1.4" fill="#fef08a" />
               </svg>
             </div>
 
-            <svg viewBox="0 0 320 320" className="w-full h-full drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]">
-              {/* Outer Gold Rim */}
-              <circle cx="160" cy="160" r="156" fill="#78350f" stroke="#f5b727" strokeWidth="4" />
-              <circle cx="160" cy="160" r="147" fill="#081f30" />
+            <svg viewBox="0 0 320 320" className="w-full h-full drop-shadow-[0_14px_30px_rgba(0,0,0,0.6)]">
+              <defs>
+                <radialGradient id="wheelSheen" cx="50%" cy="35%" r="65%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
+                  <stop offset="55%" stopColor="rgba(255,255,255,0.03)" />
+                  <stop offset="100%" stopColor="rgba(0,0,0,0.22)" />
+                </radialGradient>
+              </defs>
+
+              {/* Double Outer Gold Rim */}
+              <circle cx="160" cy="160" r="157" fill="#451a03" stroke="#fde047" strokeWidth="3.2" />
+              <circle cx="160" cy="160" r="150" fill="#78350f" stroke="#f5b727" strokeWidth="1.8" />
+              <circle cx="160" cy="160" r="146" fill="#081f30" />
 
               {/* Rotating Wheel Group */}
               <g
@@ -240,26 +262,28 @@ export function MoneyWheelModal({
                 }}
               >
                 {slices.map(({ seg, i, path, midA, labelPos }) => {
-                  const isJackpot = seg.multiplier === 100;
+                  const isJackpot = seg.multiplier === 50;
+                  const isOneX = seg.multiplier === 1;
                   const isZero = seg.multiplier === 0;
                   return (
                     <g key={i}>
                       <path
                         d={path}
                         fill={seg.color}
-                        stroke={isJackpot ? '#fde047' : 'rgba(255,255,255,0.22)'}
-                        strokeWidth={isJackpot ? 2.6 : 1.4}
+                        stroke={isJackpot ? '#fde047' : 'rgba(255,255,255,0.26)'}
+                        strokeWidth={isJackpot ? 3 : 1.6}
                       />
                       <text
                         x={labelPos.x}
                         y={labelPos.y}
-                        fill={isJackpot ? '#fef9c3' : isZero ? '#94a3b8' : '#ffffff'}
-                        fontSize={isJackpot ? '12.5' : '12'}
+                        fill={isJackpot ? '#fef9c3' : isOneX ? '#ccfbf1' : isZero ? '#cbd5e1' : '#ffffff'}
+                        fontSize={isJackpot ? '16' : '15.5'}
                         fontWeight="800"
                         fontFamily="JetBrains Mono, monospace"
                         textAnchor="middle"
                         dominantBaseline="middle"
                         transform={`rotate(${midA}, ${labelPos.x}, ${labelPos.y})`}
+                        style={{ textShadow: '0 1px 4px rgba(0,0,0,0.55)' }}
                       >
                         {seg.label}
                       </text>
@@ -268,26 +292,29 @@ export function MoneyWheelModal({
                 })}
               </g>
 
+              {/* Soft Top Lighting Sheen */}
+              <circle cx="160" cy="160" r="144" fill="url(#wheelSheen)" pointerEvents="none" />
+
               {/* Fixed Rim Lights */}
               {studs.map((pt, i) => (
                 <circle
                   key={i}
                   cx={pt.x}
                   cy={pt.y}
-                  r={i % 2 === 0 ? 3.2 : 2.1}
-                  fill={i % 2 === 0 ? '#fde047' : '#fbbf24'}
-                  opacity={spinning ? (i % 2 === 0 ? 1 : 0.65) : 0.9}
+                  r={i % 2 === 0 ? 3.8 : 2.4}
+                  fill={i % 2 === 0 ? '#fef08a' : '#f59e0b'}
+                  opacity={spinning ? (i % 2 === 0 ? 1 : 0.65) : 0.92}
                 />
               ))}
 
               {/* Center Hub */}
-              <circle cx="160" cy="160" r="24" fill="#f5b727" stroke="#78350f" strokeWidth="4" />
-              <circle cx="160" cy="160" r="14" fill="#061f30" />
+              <circle cx="160" cy="160" r="27" fill="#f5b727" stroke="#78350f" strokeWidth="4" />
+              <circle cx="160" cy="160" r="17" fill="#061f30" stroke="#fde047" strokeWidth="1.2" />
               <text
                 x="160"
-                y="165"
+                y="166"
                 fill="#fde047"
-                fontSize="14"
+                fontSize="16"
                 fontWeight="800"
                 textAnchor="middle"
               >
@@ -297,12 +324,12 @@ export function MoneyWheelModal({
           </div>
 
           {/* Right Controls Panel */}
-          <div className="w-full max-w-xs flex flex-col gap-3">
+          <div className="w-full max-w-xs flex flex-col gap-3.5">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-200/75 mb-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-sky-200/80 mb-2">
                 {t.wheelBet}
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-2">
                 {BET_PRESETS.map((amt) => {
                   const active = safeBet === amt;
                   const affordable = balance >= amt;
@@ -315,11 +342,14 @@ export function MoneyWheelModal({
                         soundEngine.playTap();
                         setBet(amt);
                       }}
-                      className="py-2 rounded-lg font-mono-num text-xs font-bold border cursor-pointer disabled:opacity-35 transition-colors"
+                      className="min-h-[44px] py-2.5 rounded-xl font-mono-num text-xs sm:text-sm font-bold border cursor-pointer disabled:opacity-35 transition-all active:scale-[0.97]"
                       style={{
-                        backgroundColor: active ? '#f5b727' : 'rgba(13, 42, 64, 0.9)',
-                        borderColor: active ? '#fde047' : 'rgba(125,211,252,0.2)',
+                        background: active
+                          ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
+                          : 'linear-gradient(180deg, rgba(16,52,78,0.92) 0%, rgba(9,32,50,0.92) 100%)',
+                        borderColor: active ? '#fef08a' : 'rgba(125,211,252,0.22)',
                         color: active ? '#041824' : '#e2f4ff',
+                        boxShadow: active ? '0 6px 16px rgba(245,183,39,0.28)' : 'none',
                       }}
                     >
                       {formatCoins(amt)}
@@ -333,10 +363,13 @@ export function MoneyWheelModal({
                     soundEngine.playTap();
                     setBet(balance);
                   }}
-                  className="py-2 rounded-lg font-mono-num text-xs font-bold border cursor-pointer disabled:opacity-35"
+                  className="min-h-[44px] py-2.5 rounded-xl font-mono-num text-xs sm:text-sm font-bold border cursor-pointer disabled:opacity-35 transition-all active:scale-[0.97]"
                   style={{
-                    backgroundColor: safeBet === balance && balance > 0 ? '#38bdf8' : 'rgba(13, 42, 64, 0.9)',
-                    borderColor: safeBet === balance && balance > 0 ? '#bae6fd' : 'rgba(125,211,252,0.2)',
+                    background:
+                      safeBet === balance && balance > 0
+                        ? 'linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%)'
+                        : 'linear-gradient(180deg, rgba(16,52,78,0.92) 0%, rgba(9,32,50,0.92) 100%)',
+                    borderColor: safeBet === balance && balance > 0 ? '#bae6fd' : 'rgba(125,211,252,0.22)',
                     color: safeBet === balance && balance > 0 ? '#041824' : '#e2f4ff',
                   }}
                 >
@@ -346,9 +379,14 @@ export function MoneyWheelModal({
             </div>
 
             {/* Selected Bet & Potential Max */}
-            <div className="rounded-xl p-3 border border-sky-200/18 bg-white/5 flex items-center justify-between text-xs font-mono-num">
-              <span className="text-sky-200/75">{t.wheelBet}: <strong className="text-white">{formatCoins(safeBet)}</strong></span>
-              <span className="text-[#fde047] font-bold">100x★ = {formatCoins(safeBet * 100)}</span>
+            <div
+              className="rounded-2xl p-3.5 border border-[#f5b727]/28 flex items-center justify-between text-xs sm:text-sm font-mono-num"
+              style={{ background: 'linear-gradient(90deg, rgba(12,42,64,0.75) 0%, rgba(245,183,39,0.12) 100%)' }}
+            >
+              <span className="text-sky-200/80">
+                {t.wheelBet}: <strong className="text-white">{formatCoins(safeBet)}</strong>
+              </span>
+              <span className="text-[#fde047] font-extrabold">50x★ = {formatCoins(safeBet * 50)}</span>
             </div>
 
             {/* Spin Action */}
@@ -360,28 +398,36 @@ export function MoneyWheelModal({
                 handleSpin();
               }}
               disabled={spinning || safeBet <= 0}
-              className="w-full py-3.5 rounded-xl font-display font-extrabold text-base text-[#041824] bg-[#f5b727] hover:bg-[#fbcc50] active:scale-[0.98] disabled:opacity-45 transition-all cursor-pointer shadow-[0_8px_24px_rgba(245,183,39,0.3)] inline-flex items-center justify-center gap-2"
+              className="w-full min-h-[54px] py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg text-[#041824] border border-[#fef08a]/80 active:scale-[0.98] disabled:opacity-45 transition-all cursor-pointer inline-flex items-center justify-center gap-2"
+              style={{
+                background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+                boxShadow: '0 10px 26px rgba(245,183,39,0.34), inset 0 1px 0 rgba(255,255,255,0.55)',
+              }}
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-5 h-5" />
               {spinning ? t.wheelSpinning : `${t.wheelSpin} · ${formatCoins(safeBet)}`}
             </button>
 
             {/* Result Banner */}
             {lastResult && (
               <div
-                className="rounded-xl px-3.5 py-2.5 border text-center reveal-pop"
+                className="rounded-2xl px-4 py-3 border text-center reveal-pop"
                 style={{
                   backgroundColor:
                     lastResult.multiplier >= 10
-                      ? 'rgba(217, 119, 6, 0.25)'
-                      : lastResult.multiplier > 0
-                      ? 'rgba(22, 163, 74, 0.22)'
-                      : 'rgba(127, 29, 29, 0.25)',
+                      ? 'rgba(217, 119, 6, 0.28)'
+                      : lastResult.multiplier >= 2
+                      ? 'rgba(22, 163, 74, 0.25)'
+                      : lastResult.multiplier === 1
+                      ? 'rgba(13, 148, 136, 0.26)'
+                      : 'rgba(127, 29, 29, 0.28)',
                   borderColor:
                     lastResult.multiplier >= 10
-                      ? '#f5b727'
-                      : lastResult.multiplier > 0
+                      ? '#fde047'
+                      : lastResult.multiplier >= 2
                       ? '#4ade80'
+                      : lastResult.multiplier === 1
+                      ? '#2dd4bf'
                       : '#ef4444',
                 }}
               >
@@ -391,8 +437,10 @@ export function MoneyWheelModal({
                     color:
                       lastResult.multiplier >= 10
                         ? '#fde047'
-                        : lastResult.multiplier > 0
+                        : lastResult.multiplier >= 2
                         ? '#86efac'
+                        : lastResult.multiplier === 1
+                        ? '#99f6e4'
                         : '#fca5a5',
                   }}
                 >
@@ -403,7 +451,7 @@ export function MoneyWheelModal({
               </div>
             )}
 
-            <p className="text-[11px] text-sky-200/70 text-center leading-snug">
+            <p className="text-[11px] sm:text-xs text-sky-200/75 text-center leading-snug">
               {t.wheelRuleNote}
             </p>
           </div>

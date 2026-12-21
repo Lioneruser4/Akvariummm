@@ -117,42 +117,53 @@ export function HudAndDock({
   const hungryCount = save.fish.filter((f) => f.hunger < 35).length;
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
+    <div
+      className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between"
+      style={{
+        paddingTop: 'max(18px, calc(env(safe-area-inset-top) + 12px))',
+        paddingBottom: 'max(34px, calc(env(safe-area-inset-bottom) + 24px))',
+        paddingLeft: 'max(10px, env(safe-area-inset-left))',
+        paddingRight: 'max(10px, env(safe-area-inset-right))',
+      }}
+    >
       {/* Top Compact Perimeter HUD */}
-      <div className="shrink-0 flex items-start justify-between p-2.5 sm:p-4 gap-2">
+      <div className="shrink-0 flex items-start justify-between px-1 sm:px-3 pb-2 gap-2">
         <div
-          className="pointer-events-auto flex flex-wrap items-center gap-3 px-3 py-2 rounded-xl border border-sky-200/18"
-          style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
+          className="pointer-events-auto flex flex-wrap items-center gap-2.5 sm:gap-3.5 px-3.5 py-2 rounded-2xl border border-sky-200/22"
+          style={{
+            background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.38), inset 0 1px 0 rgba(186,230,253,0.18)',
+          }}
         >
-          <div className="flex items-center gap-1.5">
-            <CoinSvg className="w-5 h-5" />
+          <div className="flex items-center gap-2">
+            <CoinSvg className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
             <div className="leading-none">
-              <div className="text-[9px] font-semibold tracking-wider text-sky-200/70">{t.balance}</div>
-              <div className="font-mono-num font-bold text-sm sm:text-base text-[#fde047]" data-testid="hud-balance">
+              <div className="text-[9px] font-bold tracking-wider text-sky-200/75">{t.balance}</div>
+              <div className="font-mono-num font-extrabold text-sm sm:text-base text-[#fde047]" data-testid="hud-balance">
                 {formatCoins(save.balance)}
               </div>
             </div>
           </div>
 
-          <div className="w-px h-6 bg-white/12" />
+          <div className="w-px h-7 bg-sky-200/18" />
 
           <div className="leading-none">
-            <div className="text-[9px] font-semibold tracking-wider text-sky-200/70">{t.fish}</div>
-            <div className="font-mono-num font-bold text-sm sm:text-base text-white flex items-center gap-1" data-testid="hud-fish-count">
+            <div className="text-[9px] font-bold tracking-wider text-sky-200/75">{t.fish}</div>
+            <div className="font-mono-num font-extrabold text-sm sm:text-base text-white flex items-center gap-1" data-testid="hud-fish-count">
               <span>{save.fish.length}/{tankTier.maxFish}</span>
               {hungryCount > 0 && (
-                <span className="text-[10px] font-bold text-[#f87171]">({hungryCount} {t.hungry})</span>
+                <span className="text-[10px] font-bold text-[#fca5a5]">({hungryCount} {t.hungry})</span>
               )}
             </div>
           </div>
 
-          <div className="w-px h-6 bg-white/12 hidden sm:block" />
+          <div className="w-px h-7 bg-sky-200/18 hidden sm:block" />
 
           <div className="hidden sm:flex items-center gap-1.5">
             <EggSvg color="#7dd3fc" className="w-4 h-4" />
             <div className="leading-none">
-              <div className="text-[9px] font-semibold tracking-wider text-sky-200/70">{t.eggs}</div>
-              <div className="font-mono-num font-bold text-sm sm:text-base text-sky-200">
+              <div className="text-[9px] font-bold tracking-wider text-sky-200/75">{t.eggs}</div>
+              <div className="font-mono-num font-extrabold text-sm sm:text-base text-sky-200">
                 {save.eggs.length}
               </div>
             </div>
@@ -160,8 +171,8 @@ export function HudAndDock({
 
           {save.carcasses.length > 0 && (
             <>
-              <div className="w-px h-6 bg-white/12" />
-              <div className="leading-none flex items-center gap-1 text-[#f87171] text-xs font-bold">
+              <div className="w-px h-7 bg-sky-200/18" />
+              <div className="leading-none flex items-center gap-1 text-[#fca5a5] text-xs font-extrabold">
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{save.carcasses.length}</span>
               </div>
@@ -170,23 +181,24 @@ export function HudAndDock({
         </div>
 
         {/* Top-Right Active Food Indicator + Player Name + Audio + Menu */}
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
               soundEngine.playTap();
               onSelectTab(activeTab === 'foods' ? 'none' : 'foods');
             }}
-            className="h-9 px-2.5 sm:px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="h-10 sm:h-11 px-3 sm:px-3.5 rounded-2xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.96] transition-transform"
             style={{
-              backgroundColor: 'rgba(6, 26, 40, 0.9)',
+              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
               borderColor: RARITIES[activeFood.rarity].borderTint,
               color: '#f0f9ff',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.34), inset 0 1px 0 rgba(186,230,253,0.16)',
             }}
             title="Ekrana dokunduğunda bu yem atılır"
           >
             <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
+              className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/25"
               style={{ backgroundColor: activeFood.color }}
             />
             <span className="hidden md:inline">{activeFood.name}</span>
@@ -195,8 +207,11 @@ export function HudAndDock({
 
           {save.profile && (
             <div
-              className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-sky-200/18 text-xs font-semibold text-sky-100"
-              style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
+              className="hidden sm:flex items-center gap-1.5 h-11 px-3 rounded-2xl border border-sky-200/22 text-xs font-bold text-sky-100"
+              style={{
+                background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
+                boxShadow: '0 8px 20px rgba(0,0,0,0.34), inset 0 1px 0 rgba(186,230,253,0.14)',
+              }}
             >
               <User className="w-3.5 h-3.5 text-[#38bdf8]" />
               <span className="max-w-[110px] truncate">{save.profile.name}</span>
@@ -207,10 +222,13 @@ export function HudAndDock({
             type="button"
             onClick={onToggleMute}
             aria-label={save.muted ? 'Sesi aç' : 'Sesi kapat'}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[#d2eefc] border border-sky-200/20 hover:bg-[#134260] cursor-pointer"
-            style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-[#d2eefc] border border-sky-200/24 hover:border-[#38bdf8]/55 cursor-pointer active:scale-[0.95] transition-transform"
+            style={{
+              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.34), inset 0 1px 0 rgba(186,230,253,0.16)',
+            }}
           >
-            {save.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {save.muted ? <VolumeX className="w-[18px] h-[18px] text-[#fca5a5]" /> : <Volume2 className="w-[18px] h-[18px]" />}
           </button>
 
           <button
@@ -220,10 +238,13 @@ export function HudAndDock({
               onPause();
             }}
             aria-label="Menü"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[#d2eefc] border border-sky-200/20 hover:bg-[#134260] cursor-pointer"
-            style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-[#fde047] border border-[#f5b727]/40 hover:border-[#fde047]/70 cursor-pointer active:scale-[0.95] transition-transform"
+            style={{
+              background: 'linear-gradient(180deg, rgba(24, 48, 70, 0.96) 0%, rgba(8, 24, 38, 0.96) 100%)',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.38), inset 0 1px 0 rgba(253,224,71,0.2)',
+            }}
           >
-            <Pause className="w-4 h-4" />
+            <Pause className="w-[18px] h-[18px]" />
           </button>
         </div>
       </div>
@@ -330,58 +351,90 @@ export function HudAndDock({
         </div>
       )}
 
-      {/* Touch-friendly 2D Zoom Controls (bottom-right) */}
-      <div className="fixed right-3 bottom-20 sm:bottom-24 z-10 pointer-events-auto flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playTap();
-            onZoomIn();
+      {/* Touch-friendly 2D Zoom Controls (hidden while drawer is open so mobile cards stay unobstructed) */}
+      {activeTab === 'none' && (
+        <div
+          className="fixed right-3 sm:right-4 z-10 pointer-events-auto flex flex-col gap-2"
+          style={{
+            bottom: dockHidden
+              ? 'max(86px, calc(env(safe-area-inset-bottom) + 74px))'
+              : 'max(198px, calc(env(safe-area-inset-bottom) + 186px))',
           }}
-          aria-label="Yakınlaştır"
-          className="w-9 h-9 rounded-lg flex items-center justify-center text-sky-100 border border-sky-200/20 hover:bg-[#134260] cursor-pointer"
-          style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
         >
-          <ZoomIn className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playTap();
-            onZoomOut();
-          }}
-          aria-label="Uzaklaştır"
-          className="w-9 h-9 rounded-lg flex items-center justify-center text-sky-100 border border-sky-200/20 hover:bg-[#134260] cursor-pointer"
-          style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
-        >
-          <ZoomOut className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playTap();
-            onResetZoom();
-          }}
-          aria-label="Tüm akvaryumu göster"
-          className="w-9 h-9 rounded-lg flex items-center justify-center text-sky-100 border border-sky-200/20 hover:bg-[#134260] cursor-pointer"
-          style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
-        >
-          <Maximize2 className="w-4 h-4" />
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              onZoomIn();
+            }}
+            aria-label="Yakınlaştır"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100 border border-sky-200/24 hover:border-[#38bdf8]/60 active:scale-[0.94] transition-transform cursor-pointer"
+            style={{
+              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.92) 0%, rgba(5, 22, 36, 0.92) 100%)',
+              boxShadow: '0 6px 16px rgba(0,0,0,0.36)',
+            }}
+          >
+            <ZoomIn className="w-[18px] h-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              onZoomOut();
+            }}
+            aria-label="Uzaklaştır"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100 border border-sky-200/24 hover:border-[#38bdf8]/60 active:scale-[0.94] transition-transform cursor-pointer"
+            style={{
+              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.92) 0%, rgba(5, 22, 36, 0.92) 100%)',
+              boxShadow: '0 6px 16px rgba(0,0,0,0.36)',
+            }}
+          >
+            <ZoomOut className="w-[18px] h-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              onResetZoom();
+            }}
+            aria-label="Tüm akvaryumu göster"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100 border border-sky-200/24 hover:border-[#38bdf8]/60 active:scale-[0.94] transition-transform cursor-pointer"
+            style={{
+              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.92) 0%, rgba(5, 22, 36, 0.92) 100%)',
+              boxShadow: '0 6px 16px rgba(0,0,0,0.36)',
+            }}
+          >
+            <Maximize2 className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+      )}
 
       {/* Bottom Dock + Expandable Drawer */}
-      <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-end pb-2.5 sm:pb-3.5 px-2 overflow-hidden">
+      <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-end px-1 sm:px-3 overflow-hidden">
         {!dockHidden && activeTab !== 'none' && (
           <div
             onWheel={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
-            className="pointer-events-auto mb-2 w-full max-w-[1040px] max-h-full min-h-0 rounded-2xl border border-sky-200/20 flex flex-col overflow-hidden"
-            style={{ backgroundColor: 'rgba(6, 24, 38, 0.96)', boxShadow: '0 20px 50px rgba(2,10,18,0.68)' }}
+            className="pointer-events-auto mb-2.5 w-full max-w-[1060px] max-h-full min-h-0 rounded-3xl border border-sky-200/24 flex flex-col overflow-hidden"
+            style={{
+              background: 'linear-gradient(180deg, rgba(9, 34, 54, 0.97) 0%, rgba(4, 18, 30, 0.98) 100%)',
+              boxShadow: '0 22px 58px rgba(2,10,18,0.74), inset 0 1px 0 rgba(186,230,253,0.18)',
+            }}
           >
-            <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-white/10">
-              <div className="flex flex-wrap items-center gap-x-2.5">
-                <h2 className="font-display font-bold text-sm sm:text-base text-white">
+            <div
+              className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-sky-200/12"
+              style={{ background: 'linear-gradient(90deg, rgba(56,189,248,0.1) 0%, rgba(245,183,39,0.06) 100%)' }}
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-[#f5b727]/16 border border-[#f5b727]/35 flex items-center justify-center shrink-0">
+                  {activeTab === 'shop' && <ShoppingBag className="w-4 h-4 text-[#fde047]" />}
+                  {activeTab === 'foods' && <Utensils className="w-4 h-4 text-[#fde047]" />}
+                  {activeTab === 'decor' && <Home className="w-4 h-4 text-[#fde047]" />}
+                  {activeTab === 'cases' && <Box className="w-4 h-4 text-[#fde047]" />}
+                  {activeTab === 'eggs' && <Sparkles className="w-4 h-4 text-[#fde047]" />}
+                  {activeTab === 'inventory' && <Fish className="w-4 h-4 text-[#fde047]" />}
+                </span>
+                <h2 className="font-display font-extrabold text-sm sm:text-base text-white truncate">
                   {activeTab === 'shop' && `${t.shopTitle} (${SHOP_FISH_CATALOG.length})`}
                   {activeTab === 'foods' && t.foodsTitle}
                   {activeTab === 'decor' && t.decorTitle}
@@ -390,12 +443,12 @@ export function HudAndDock({
                   {activeTab === 'inventory' && `${t.tankTitle} (${save.fish.length}/${tankTier.maxFish})`}
                 </h2>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {activeTab === 'eggs' && save.eggs.length > 0 && (
                   <button
                     type="button"
                     onClick={onSellAllEggs}
-                    className="px-3 py-1 rounded-lg text-xs font-bold text-[#062113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer whitespace-nowrap"
+                    className="px-3.5 py-2 rounded-xl text-xs font-extrabold text-[#062113] bg-[#4ade80] hover:bg-[#86efac] active:scale-[0.96] transition-transform cursor-pointer whitespace-nowrap"
                   >
                     {t.sellAll} ({formatCoins(totalEggValue)})
                   </button>
@@ -407,16 +460,16 @@ export function HudAndDock({
                     onSelectTab('none');
                   }}
                   aria-label={t.close}
-                  className="p-1.5 rounded-lg text-sky-200/80 hover:text-white hover:bg-white/10 cursor-pointer"
+                  className="w-9 h-9 rounded-xl flex items-center justify-center text-sky-100/85 hover:text-white bg-white/8 hover:bg-white/15 border border-white/10 active:scale-[0.94] transition-transform cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
             <div
               data-testid="drawer-scroll-panel"
-              className="flex-1 min-h-0 p-3.5 overflow-y-auto overscroll-contain touch-pan-y drawer-scroll"
+              className="flex-1 min-h-0 p-3.5 sm:p-4 overflow-y-auto overscroll-contain touch-pan-y drawer-scroll"
             >
               {/* FISH SHOP TAB — Case-exclusive fish are NOT sold here! */}
               {activeTab === 'shop' && (
@@ -902,25 +955,28 @@ export function HudAndDock({
           </div>
         )}
 
-        {/* Collapsible Unified Bottom Dock */}
-        <div className="shrink-0 pointer-events-auto flex flex-col items-center">
+        {/* Collapsible Unified Bottom Dock — raised safely above mobile home gesture bar with roomy non-scrolling grid */}
+        <div className="shrink-0 pointer-events-auto w-full flex flex-col items-center">
           <button
             type="button"
             onClick={() => {
               soundEngine.playTap();
               onToggleDockHidden();
             }}
-            className="mb-1 px-3 py-0.5 rounded-t-lg text-[10px] font-semibold text-sky-200/85 hover:text-white border border-b-0 border-sky-200/20 inline-flex items-center gap-1 cursor-pointer"
-            style={{ backgroundColor: 'rgba(6, 26, 40, 0.88)' }}
+            className="mb-1 px-4 py-1.5 min-h-[30px] rounded-t-xl text-[11px] font-bold text-sky-100/90 hover:text-white border border-b-0 border-sky-200/24 inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.97] transition-transform"
+            style={{
+              background: 'linear-gradient(180deg, rgba(13, 48, 74, 0.94) 0%, rgba(6, 26, 40, 0.94) 100%)',
+              boxShadow: '0 -4px 12px rgba(0,0,0,0.22)',
+            }}
           >
             {dockHidden ? (
               <>
-                <ChevronUp className="w-3 h-3" />
+                <ChevronUp className="w-3.5 h-3.5 text-[#fde047]" />
                 {t.show}
               </>
             ) : (
               <>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3.5 h-3.5 text-sky-300" />
                 {t.hide}
               </>
             )}
@@ -929,19 +985,22 @@ export function HudAndDock({
           {!dockHidden && (
             <nav
               aria-label="Akvaryum araçları"
-              className="flex items-center gap-1 p-1 rounded-2xl border border-sky-200/20 overflow-x-auto max-w-[96vw]"
-              style={{ backgroundColor: 'rgba(6, 26, 40, 0.92)' }}
+              className="w-full max-w-[460px] sm:w-auto sm:max-w-none grid grid-cols-4 gap-1.5 sm:flex sm:items-center sm:gap-1.5 p-2 rounded-[22px] border border-sky-200/25"
+              style={{
+                background: 'linear-gradient(180deg, rgba(10, 38, 58, 0.96) 0%, rgba(4, 18, 30, 0.97) 100%)',
+                boxShadow: '0 14px 36px rgba(0,0,0,0.52), inset 0 1px 0 rgba(186,230,253,0.2)',
+              }}
             >
               {(
                 [
-                  { id: 'shop' as const, label: t.tabShop, Icon: ShoppingBag },
-                  { id: 'foods' as const, label: t.tabFoods, Icon: Utensils },
-                  { id: 'decor' as const, label: t.tabDecor, Icon: Home },
-                  { id: 'cases' as const, label: t.tabCases, Icon: Box },
-                  { id: 'eggs' as const, label: t.tabEggs, Icon: Sparkles },
-                  { id: 'inventory' as const, label: `${t.tabTank} (${save.fish.length})`, Icon: Fish },
+                  { id: 'shop' as const, label: t.tabShop, Icon: ShoppingBag, badge: 0 },
+                  { id: 'foods' as const, label: t.tabFoods, Icon: Utensils, badge: 0 },
+                  { id: 'decor' as const, label: t.tabDecor, Icon: Home, badge: 0 },
+                  { id: 'cases' as const, label: t.tabCases, Icon: Box, badge: 0 },
+                  { id: 'eggs' as const, label: t.tabEggs, Icon: Sparkles, badge: save.eggs.length },
+                  { id: 'inventory' as const, label: t.tabTank, Icon: Fish, badge: save.fish.length },
                 ]
-              ).map(({ id, label, Icon }) => {
+              ).map(({ id, label, Icon, badge }) => {
                 const active = activeTab === id;
                 return (
                   <button
@@ -951,14 +1010,29 @@ export function HudAndDock({
                       soundEngine.playTap();
                       onSelectTab(active ? 'none' : id);
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-display font-semibold cursor-pointer whitespace-nowrap"
+                    className="relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 min-h-[54px] sm:min-h-[46px] px-1.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl text-[11px] sm:text-sm font-display font-bold cursor-pointer whitespace-nowrap active:scale-[0.95] transition-all border"
                     style={{
-                      backgroundColor: active ? '#f5b727' : 'transparent',
-                      color: active ? '#061c2a' : '#dceefa',
+                      background: active
+                        ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
+                        : 'linear-gradient(180deg, rgba(19, 58, 86, 0.65) 0%, rgba(10, 34, 52, 0.65) 100%)',
+                      borderColor: active ? '#fef08a' : 'rgba(186, 230, 253, 0.14)',
+                      color: active ? '#041824' : '#e4f4ff',
+                      boxShadow: active ? '0 6px 18px rgba(245, 183, 39, 0.34)' : 'none',
                     }}
                   >
-                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    {label}
+                    <Icon className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] shrink-0" />
+                    <span className="leading-none">{label}</span>
+                    {badge > 0 && (
+                      <span
+                        className="absolute -top-1 -right-1 sm:static sm:ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono-num font-extrabold flex items-center justify-center leading-none"
+                        style={{
+                          backgroundColor: active ? '#041824' : id === 'eggs' ? '#38bdf8' : '#f5b727',
+                          color: active ? '#fde047' : '#041824',
+                        }}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -971,10 +1045,14 @@ export function HudAndDock({
                   onSelectTab('none');
                   onOpenWheel();
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-display font-bold cursor-pointer whitespace-nowrap bg-[#d97706]/90 hover:bg-[#f59e0b] text-[#fffbeb] border border-[#fde047]/45"
+                className="col-span-2 sm:col-span-1 flex flex-row items-center justify-center gap-2 min-h-[54px] sm:min-h-[46px] px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-display font-extrabold cursor-pointer whitespace-nowrap text-[#fffbeb] border border-[#fef08a]/65 active:scale-[0.95] transition-transform"
+                style={{
+                  background: 'linear-gradient(180deg, #f59e0b 0%, #b45309 100%)',
+                  boxShadow: '0 6px 18px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(254, 240, 138, 0.45)',
+                }}
               >
-                <Disc3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                {t.tabWheel}
+                <Disc3 className="w-5 h-5 shrink-0" />
+                <span>{t.tabWheel}</span>
               </button>
             </nav>
           )}
