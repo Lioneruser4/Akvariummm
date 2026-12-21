@@ -146,9 +146,9 @@ export function MoneyWheelModal({
           } else if (ticket.multiplier >= 5) {
             soundEngine.playBigWin();
           } else if (ticket.multiplier > 0) {
-            soundEngine.playCoin();
+            soundEngine.playWheelWin();
           } else {
-            soundEngine.playLose();
+            soundEngine.playWheelLose();
           }
         }, 90);
       }

@@ -12,6 +12,7 @@ import {
   createFishInstance,
   createInitialSaveState,
   discardCarcass,
+  EGG_INTERVAL_MS,
   feedFishWithFood,
   getFishSellValue,
   normalizeOdds,
@@ -182,5 +183,52 @@ test('tank upgrades increase capacity and money wheel enforces 16 slices with 3 
     assert.equal(jackpot.winAmount, 100000);
     assert.equal(jackpot.state.balance, 5000 - 100 + 100000);
   }
+
+  // Test anti-streak: rolling 0.0 twice MUST NOT yield 0x consecutively
+  const firstZero = spinMoneyWheel(start, 100, () => 0);
+  assert.equal(firstZero.ok, true);
+  if (firstZero.ok) {
+    assert.equal(firstZero.multiplier, 0);
+    assert.equal(firstZero.state.lastWheelMultiplier, 0);
+    const secondSpin = spinMoneyWheel(firstZero.state, 100, () => 0);
+    assert.equal(secondSpin.ok, true);
+    if (secondSpin.ok) {
+      assert.notEqual(secondSpin.multiplier, 0);
+    }
+  }
+});
+
+test('real-time eggs spawn at 6h intervals (2 per 12h) and pause until uncollected egg is collected', () => {
+  const now = Date.now();
+  const base = createInitialSaveState();
+  const singleFish = { ...base.fish[0], hunger: 100, lastEggAt: now };
+  const s0 = { ...base, fish: [singleFish], eggs: [], lastTickAt: now };
+
+  // At 3h -> no egg yet
+  const at3h = applyRealTimeElapsed(s0, 3 * 3600 * 1000, now + 3 * 3600 * 1000);
+  assert.equal(at3h.newEggs.length, 0);
+
+  // At 6h -> exactly 1 egg
+  const at6h = applyRealTimeElapsed(s0, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS);
+  assert.equal(at6h.newEggs.length, 1);
+  assert.equal(at6h.state.eggs.length, 1);
+
+  // Another 6h WITHOUT collecting -> MUST NOT lay a second egg
+  const at12hUncollected = applyRealTimeElapsed(
+    at6h.state,
+    EGG_INTERVAL_MS,
+    now + EGG_INTERVAL_MS * 2
+  );
+  assert.equal(at12hUncollected.newEggs.length, 0);
+  assert.equal(at12hUncollected.state.eggs.length, 1);
+
+  // Collect egg, wait 6h -> lays 2nd egg cleanly
+  const collected = {
+    ...at6h.state,
+    fish: at6h.state.fish.map((f) => ({ ...f, hunger: 100 })),
+    eggs: at6h.state.eggs.map((e) => ({ ...e, collected: true })),
+  };
+  const afterCollect6h = applyRealTimeElapsed(collected, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS * 2);
+  assert.equal(afterCollect6h.newEggs.length, 1);
 });
 

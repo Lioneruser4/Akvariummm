@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assetUrl } from './paths';
 import { DecorDefinition } from './types';
 
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath(assetUrl('draco/gltf/'));
 const loader = new GLTFLoader();
+loader.setDRACOLoader(dracoLoader);
 const glbCache = new Map<string, Promise<GLTF>>();
 const isMobileDevice =
   typeof navigator !== 'undefined' &&
@@ -627,17 +631,183 @@ function createLighthouseLit(): DecorInstance {
   };
 }
 
+interface FerrariPalette {
+  bodyHex: string;
+  metalness: number;
+  roughness: number;
+  clearcoat: number;
+  underglowHex: string;
+  headlightHex: string;
+  taillightHex: string;
+  rimHex: string;
+}
+
+const FERRARI_PALETTES: Record<string, FerrariPalette> = {
+  car_plain: {
+    bodyHex: '#dc2626',
+    metalness: 0.78,
+    roughness: 0.16,
+    clearcoat: 1.0,
+    underglowHex: '#ef4444',
+    headlightHex: '#ffffff',
+    taillightHex: '#ff2233',
+    rimHex: '#e2e8f0',
+  },
+  car_lit: {
+    bodyHex: '#0284c7',
+    metalness: 0.85,
+    roughness: 0.14,
+    clearcoat: 1.0,
+    underglowHex: '#22d3ee',
+    headlightHex: '#e0faff',
+    taillightHex: '#f43f5e',
+    rimHex: '#f8fafc',
+  },
+  ferrari_black: {
+    bodyHex: '#18181b',
+    metalness: 0.72,
+    roughness: 0.34,
+    clearcoat: 0.65,
+    underglowHex: '#f43f5e',
+    headlightHex: '#fffbeb',
+    taillightHex: '#ff1744',
+    rimHex: '#cbd5e1',
+  },
+  ferrari_gold: {
+    bodyHex: '#eab308',
+    metalness: 0.94,
+    roughness: 0.12,
+    clearcoat: 1.0,
+    underglowHex: '#fde047',
+    headlightHex: '#fef9c3',
+    taillightHex: '#ff2a2a',
+    rimHex: '#fef08a',
+  },
+};
+
+function isFerrariKind(kind: string): boolean {
+  return kind in FERRARI_PALETTES;
+}
+
+function styleFerrariClone(clone: THREE.Object3D, kind: string): void {
+  const pal = FERRARI_PALETTES[kind] ?? FERRARI_PALETTES.car_plain;
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color: pal.bodyHex,
+    metalness: pal.metalness,
+    roughness: pal.roughness,
+    clearcoat: pal.clearcoat,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: isMobileDevice ? 1.2 : 1.55,
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: '#0f172a',
+    metalness: 0.25,
+    roughness: 0.05,
+    transparent: true,
+    opacity: 0.78,
+    clearcoat: 1.0,
+  });
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    emissive: pal.headlightHex,
+    emissiveIntensity: 2.4,
+    roughness: 0.08,
+  });
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: '#ff2a2a',
+    emissive: pal.taillightHex,
+    emissiveIntensity: 2.1,
+    roughness: 0.12,
+  });
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: pal.rimHex,
+    metalness: 0.96,
+    roughness: 0.12,
+    envMapIntensity: 1.4,
+  });
+  const tireMat = new THREE.MeshStandardMaterial({
+    color: '#111317',
+    metalness: 0.05,
+    roughness: 0.9,
+  });
+  const carbonMat = new THREE.MeshStandardMaterial({
+    color: '#1e242b',
+    metalness: 0.35,
+    roughness: 0.42,
+  });
+
+  clone.traverse((child) => {
+    if (!(child as THREE.Mesh).isMesh) return;
+    const mesh = child as THREE.Mesh;
+    const mat = mesh.material as THREE.Material;
+    const name = (mat?.name || '').toLowerCase();
+    const mName = (mesh.name || '').toLowerCase();
+
+    if (name.includes('body_color') || mName === 'body') {
+      mesh.material = bodyMat;
+    } else if (name.includes('glass_gray') || name.includes('glass') && !name.includes('tail') && !name.includes('projector')) {
+      mesh.material = glassMat;
+    } else if (name.includes('projector_glass') || name.includes('turn_signal')) {
+      mesh.material = headlightMat;
+    } else if (name.includes('taillight')) {
+      mesh.material = taillightMat;
+    } else if (name.includes('chrome')) {
+      mesh.material = chromeMat;
+    } else if (name.includes('tire')) {
+      mesh.material = tireMat;
+    } else if (name.includes('carbon')) {
+      mesh.material = carbonMat;
+    }
+  });
+}
+
+function normalizeFerrari(clone: THREE.Object3D, targetLen = 5.6): THREE.Vector3 {
+  // Turn side-on toward the front aquarium glass for showcase display!
+  clone.rotation.set(0, Math.PI * 0.5, 0);
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const maxHoriz = Math.max(0.01, size.x, size.z);
+  const scaleFactor = targetLen / maxHoriz;
+  clone.scale.setScalar(scaleFactor);
+  clone.position.set(
+    -center.x * scaleFactor,
+    -box.min.y * scaleFactor,
+    -center.z * scaleFactor
+  );
+  return size.multiplyScalar(scaleFactor);
+}
+
 export function buildDecorInstance(def: DecorDefinition): DecorInstance {
   const root = new THREE.Group();
   root.position.set(def.defaultX, 0.05, def.defaultZ);
   root.scale.setScalar(def.scale);
 
-  if (def.kind === 'car_plain') {
-    root.add(createCarMesh(false));
-    return { group: root };
-  }
-  if (def.kind === 'car_lit') {
-    root.add(createCarMesh(true));
+  if (isFerrariKind(def.kind)) {
+    const pal = FERRARI_PALETTES[def.kind];
+    root.add(getContactShadowDisc(3.2, 0.52));
+    root.add(createFloorGlowDisc(pal.underglowHex, 3.3, 0.42));
+
+    const glbFile = def.modelFile ?? 'models/decor/ferrari.glb';
+    loadDecorGlb(glbFile)
+      .then((gltf) => {
+        const clone = gltf.scene.clone(true);
+        styleFerrariClone(clone, def.kind);
+        normalizeFerrari(clone, 5.4);
+        root.add(clone);
+
+        if (!isMobileDevice) {
+          const underLight = new THREE.PointLight(pal.underglowHex, 18, 12, 2);
+          underLight.position.set(0, 1.4, 1.8);
+          root.add(underLight);
+        }
+      })
+      .catch(() => {
+        root.add(createCarMesh(def.isLit));
+      });
     return { group: root };
   }
   if (def.kind === 'house_lit') {
@@ -1137,10 +1307,15 @@ async function buildDecorPreviewGroup(def: DecorDefinition): Promise<THREE.Group
   const wrapper = new THREE.Group();
   let model: THREE.Object3D;
 
-  if (def.kind === 'car_plain') {
-    model = createCarMesh(false);
-  } else if (def.kind === 'car_lit') {
-    model = createCarMesh(true);
+  if (isFerrariKind(def.kind)) {
+    try {
+      const gltf = await loadDecorGlb(def.modelFile ?? 'models/decor/ferrari.glb');
+      const clone = gltf.scene.clone(true);
+      styleFerrariClone(clone, def.kind);
+      model = clone;
+    } catch {
+      model = createCarMesh(def.isLit);
+    }
   } else if (def.kind === 'house_lit') {
     model = createLitVilla();
   } else if (def.kind === 'chest_lit') {
@@ -1181,8 +1356,8 @@ async function buildDecorPreviewGroup(def: DecorDefinition): Promise<THREE.Group
   model.position.set(-center.x * s, -center.y * s, -center.z * s);
   wrapper.add(model);
 
-  if (def.kind === 'car_plain' || def.kind === 'car_lit') {
-    wrapper.rotation.set(0.08, -0.58, 0);
+  if (isFerrariKind(def.kind)) {
+    wrapper.rotation.set(0.12, -2.35, 0);
   } else if (def.kind === 'lighthouse_lit' || def.kind === 'streetlight_lit' || def.kind === 'castle_lit') {
     wrapper.rotation.set(0.05, 0.35, 0);
   } else {

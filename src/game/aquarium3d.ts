@@ -445,6 +445,10 @@ interface SimFish {
   wanderTimer: number;
   attackCooldown: number;
   attackAnimTimer: number;
+  socialMode: 'wander' | 'pair' | 'chase' | 'spar' | 'flee';
+  socialTimer: number;
+  partnerUid: string | null;
+  sparBurstCooldown: number;
   tagEl: HTMLDivElement;
   lastTagHtml: string;
   lastTagVisible: boolean;
@@ -562,23 +566,40 @@ export function createAquarium3D(
   // Sharp backlit sapphire aquarium background texture
   const createTankBackTex = (): THREE.CanvasTexture => {
     const c = document.createElement('canvas');
-    c.width = 512;
+    c.width = 768;
     c.height = 512;
     const ctx = c.getContext('2d')!;
     const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#0c88ba');
-    g.addColorStop(0.28, '#086797');
-    g.addColorStop(0.68, '#05446d');
-    g.addColorStop(1, '#042742');
+    g.addColorStop(0, '#13a8d8');
+    g.addColorStop(0.22, '#0a7fb1');
+    g.addColorStop(0.62, '#054f7e');
+    g.addColorStop(1, '#032946');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 512);
-    // Crisp top LED reflection band
-    const led = ctx.createRadialGradient(256, 20, 10, 256, 40, 320);
-    led.addColorStop(0, 'rgba(186, 246, 255, 0.42)');
-    led.addColorStop(0.5, 'rgba(56, 189, 248, 0.14)');
+    ctx.fillRect(0, 0, 768, 512);
+    // Crisp top dual LED reflection band
+    const led = ctx.createRadialGradient(384, 10, 12, 384, 30, 440);
+    led.addColorStop(0, 'rgba(220, 252, 255, 0.56)');
+    led.addColorStop(0.42, 'rgba(56, 189, 248, 0.22)');
     led.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = led;
-    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillRect(0, 0, 768, 360);
+    // Subtle crisp underwater LED light beams from canopy
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const bx = 90 + i * 118;
+      const beam = ctx.createLinearGradient(bx, 0, bx + 40, 460);
+      beam.addColorStop(0, 'rgba(186, 246, 255, 0.16)');
+      beam.addColorStop(1, 'rgba(186, 246, 255, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, 0);
+      ctx.lineTo(bx + 22, 0);
+      ctx.lineTo(bx + 85, 480);
+      ctx.lineTo(bx - 42, 480);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -661,10 +682,10 @@ export function createAquarium3D(
     tankWorldWidth = W + 0.8;
     tankWorldHeight = H + 0.8;
 
-    // 1. Crisp backlit rear aquarium wall
+    // 1. Crisp backlit rear aquarium wall (DoubleSide so it never culls)
     const backWall = new THREE.Mesh(
       new THREE.PlaneGeometry(W, H),
-      new THREE.MeshBasicMaterial({ map: tankBackTex })
+      new THREE.MeshBasicMaterial({ map: tankBackTex, side: THREE.DoubleSide })
     );
     backWall.position.set(0, baseY + H * 0.5, BACK_Z);
     tankShellGroup.add(backWall);
@@ -795,15 +816,15 @@ export function createAquarium3D(
   };
   rebuildTankShell(BOUNDS.maxX, BOUNDS.maxY);
 
-  // Full-Screen Fit Rectangular Aquarium Camera (smooth zoom & pan!)
+  // Full-Screen Fit Rectangular Aquarium Camera (huge far plane so tank NEVER clips or disappears!)
   const FOV_DEG = 36;
-  const camera = new THREE.PerspectiveCamera(FOV_DEG, width / height, 0.2, 220);
+  const camera = new THREE.PerspectiveCamera(FOV_DEG, width / height, 0.25, 900);
 
   const computeFitDistance = (w: number, h: number) => {
-    const aspect = Math.max(0.45, w / Math.max(1, h));
+    const aspect = Math.max(0.42, w / Math.max(1, h));
     const halfFovRad = THREE.MathUtils.degToRad(FOV_DEG / 2);
     const distForHeight = (tankWorldHeight * 0.56) / Math.tan(halfFovRad);
-    const distForWidth = (tankWorldWidth * 0.56) / (Math.tan(halfFovRad) * aspect);
+    const distForWidth = (tankWorldWidth * 0.54) / (Math.tan(halfFovRad) * aspect);
     return Math.max(distForHeight, distForWidth) + FRONT_Z * 0.85;
   };
 
@@ -819,7 +840,7 @@ export function createAquarium3D(
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
   controls.minDistance = FRONT_Z + 5.5;
-  controls.maxDistance = Math.max(defaultZ * 1.18, 52);
+  controls.maxDistance = Math.max(defaultZ * 1.38, 85);
   controls.touches = {
     ONE: THREE.TOUCH.PAN,
     TWO: THREE.TOUCH.DOLLY_PAN,
@@ -1270,6 +1291,10 @@ export function createAquarium3D(
         wanderTimer: 2 + Math.random() * 3,
         attackCooldown: 2.0 + Math.random() * 2.0,
         attackAnimTimer: 0,
+        socialMode: 'wander',
+        socialTimer: 2 + Math.random() * 4,
+        partnerUid: null,
+        sparBurstCooldown: 0,
         tagEl: createTagEl(),
         lastTagHtml: '',
         lastTagVisible: false,
@@ -1584,7 +1609,7 @@ export function createAquarium3D(
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     defaultZ = computeFitDistance(width, height);
-    controls.maxDistance = Math.max(defaultZ * 1.15, 48);
+    controls.maxDistance = Math.max(defaultZ * 1.38, 85);
     if (camera.position.z > controls.maxDistance) {
       camera.position.z = defaultZ;
     }
@@ -1594,12 +1619,17 @@ export function createAquarium3D(
   resizeObserver.observe(container);
 
   function clampPan() {
-    const panLimitX = Math.max(12, BOUNDS.maxX - 3);
+    // When zoomed out near or past fit distance, keep the tank centered cleanly on screen!
+    const zoomFrac = THREE.MathUtils.clamp((defaultZ - camera.position.z) / Math.max(1, defaultZ - controls.minDistance), 0, 1);
+    const panLimitX = Math.max(0, (BOUNDS.maxX - 3.5) * zoomFrac);
+    const centerY = BOUNDS.maxY * 0.52;
+    const panLimitY = Math.max(0, (BOUNDS.maxY * 0.38) * zoomFrac);
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -panLimitX, panLimitX);
-    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 2.5, BOUNDS.maxY - 0.5);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, centerY - panLimitY, centerY + panLimitY);
     controls.target.z = 0;
     camera.position.x = controls.target.x;
     camera.position.y = controls.target.y;
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, controls.minDistance, Math.min(camera.far * 0.65, controls.maxDistance));
   }
 
   function updateProjections() {
@@ -1766,7 +1796,9 @@ export function createAquarium3D(
       const sp = getSpeciesById(sim.data.speciesId);
       sim.attackCooldown = Math.max(0, sim.attackCooldown - dt);
       sim.attackAnimTimer = Math.max(0, sim.attackAnimTimer - dt);
+      sim.sparBurstCooldown = Math.max(0, sim.sparBurstCooldown - dt);
       sim.wanderTimer -= dt;
+      sim.socialTimer -= dt;
       if (sim.data.uid === selectedFishUid) selectedSim = sim;
 
       // Smooth visual growth transition when eating rarer food!
@@ -1779,6 +1811,8 @@ export function createAquarium3D(
       let speedMult = 1.0;
       let desiredTarget = sim.target;
       let fastMode = false;
+      let seekingFood = false;
+      let huntingPrey = false;
 
       // 1. Seek food pellets (highest priority)
       if (pellets.length > 0 && sim.data.hunger < 99) {
@@ -1792,6 +1826,7 @@ export function createAquarium3D(
           }
         }
         if (nearestIdx >= 0) {
+          seekingFood = true;
           desiredTarget = pellets[nearestIdx].pos;
           speedMult = 1.55;
           fastMode = true;
@@ -1809,6 +1844,7 @@ export function createAquarium3D(
         if (targetData) {
           const preySim = fishMap.get(targetData.uid);
           if (preySim) {
+            huntingPrey = true;
             desiredTarget = preySim.pos;
             speedMult = 1.6;
             fastMode = true;
@@ -1824,6 +1860,109 @@ export function createAquarium3D(
         }
       }
 
+      // 3. Smart social AI when not eating or actively hunting: flee sharks, pair up, playfully chase/spar, or school!
+      if (!seekingFood && !huntingPrey && cachedFishArray.length > 1) {
+        // 3a. Smart shark avoidance (peaceful fish dart away from approaching hungry shark!)
+        let threatShark: SimFish | null = null;
+        if (!sp.isShark) {
+          let threatDist = 8.5;
+          for (let j = 0; j < cachedFishArray.length; j++) {
+            const other = cachedFishArray[j];
+            if (other === sim) continue;
+            const osp = getSpeciesById(other.data.speciesId);
+            if (!osp.isShark || other.data.hunger >= 60) continue;
+            const d = sim.pos.distanceTo(other.pos);
+            if (d < threatDist) {
+              threatDist = d;
+              threatShark = other;
+            }
+          }
+        }
+
+        if (threatShark) {
+          sim.socialMode = 'flee';
+          _v2.subVectors(sim.pos, threatShark.pos).normalize();
+          _v3.copy(sim.pos).addScaledVector(_v2, 8.0);
+          _v3.x = THREE.MathUtils.clamp(_v3.x, BOUNDS.minX + 1.5, BOUNDS.maxX - 1.5);
+          _v3.y = THREE.MathUtils.clamp(_v3.y, BOUNDS.minY + 1.0, BOUNDS.maxY - 1.0);
+          _v3.z = THREE.MathUtils.clamp(_v3.z, BOUNDS.minZ + 1.0, BOUNDS.maxZ - 1.0);
+          desiredTarget = _v3;
+          speedMult = 1.52;
+          fastMode = true;
+        } else {
+          // 3b. Re-pick a lively social activity periodically!
+          if (sim.socialTimer <= 0 || (sim.partnerUid && !fishMap.has(sim.partnerUid))) {
+            sim.partnerUid = null;
+            const roll = Math.random();
+            // Look for same-species mate/buddy first
+            let sameSpNeighbor: SimFish | null = null;
+            let anyNeighbor: SimFish | null = null;
+            for (let attempt = 0; attempt < 4; attempt++) {
+              const cand = cachedFishArray[Math.floor(Math.random() * cachedFishArray.length)];
+              if (!cand || cand === sim) continue;
+              if (cand.data.speciesId === sim.data.speciesId) sameSpNeighbor = cand;
+              if (!anyNeighbor && !getSpeciesById(cand.data.speciesId).isShark) anyNeighbor = cand;
+            }
+            if (sameSpNeighbor && roll < 0.48) {
+              sim.socialMode = 'pair';
+              sim.partnerUid = sameSpNeighbor.data.uid;
+              sim.socialTimer = 7.0 + Math.random() * 6.0;
+            } else if (anyNeighbor && roll < 0.72) {
+              sim.socialMode = 'chase';
+              sim.partnerUid = anyNeighbor.data.uid;
+              sim.socialTimer = 3.2 + Math.random() * 2.8;
+            } else if (anyNeighbor && roll < 0.88) {
+              sim.socialMode = 'spar';
+              sim.partnerUid = anyNeighbor.data.uid;
+              sim.socialTimer = 2.6 + Math.random() * 2.4;
+            } else {
+              sim.socialMode = 'wander';
+              sim.socialTimer = 4.0 + Math.random() * 4.5;
+            }
+          }
+
+          const partner = sim.partnerUid ? fishMap.get(sim.partnerUid) ?? null : null;
+          if (partner && sim.socialMode === 'pair') {
+            // Swim harmoniously side-by-side in a pair!
+            const sideSign = fIdx % 2 === 0 ? 1 : -1;
+            _v3.set(
+              partner.pos.x + sideSign * (1.2 + sp.scale * 0.5),
+              partner.pos.y + Math.sin(elapsed * 1.4 + fIdx) * 0.35,
+              partner.pos.z + sideSign * 0.55
+            );
+            desiredTarget = _v3;
+            speedMult = 1.05;
+          } else if (partner && sim.socialMode === 'chase') {
+            // Playful chase burst!
+            desiredTarget = partner.pos;
+            speedMult = 1.38;
+            fastMode = true;
+            if (sim.pos.distanceTo(partner.pos) < 1.8 && sim.sparBurstCooldown <= 0) {
+              sim.sparBurstCooldown = 2.4;
+              emitBurst3D(partner.pos, '#bae6fd', 4);
+              sim.socialMode = 'wander';
+              sim.socialTimer = 2.5;
+            }
+          } else if (partner && sim.socialMode === 'spar') {
+            // Playful circling / sparring duel (harmless bubble splash on close passes!)
+            const ang = elapsed * 3.4 + fIdx * 1.7;
+            _v3.set(
+              partner.pos.x + Math.cos(ang) * 1.65,
+              partner.pos.y + Math.sin(ang * 1.2) * 0.45,
+              partner.pos.z + Math.sin(ang) * 1.15
+            );
+            desiredTarget = _v3;
+            speedMult = 1.32;
+            fastMode = true;
+            if (sim.pos.distanceTo(partner.pos) < 1.9 && sim.sparBurstCooldown <= 0) {
+              sim.sparBurstCooldown = 1.8;
+              if (sim.rig && !sim.rig.customUpdate) playRigAction(sim.rig, 'fast');
+              emitBurst3D(sim.pos, '#e0f2fe', 4);
+            }
+          }
+        }
+      }
+
       if (sim.wanderTimer <= 0 || sim.pos.distanceTo(sim.target) < 2.2) {
         pickTarget(sim);
       }
@@ -1833,7 +1972,24 @@ export function createAquarium3D(
       if (dist > 0.05) _v1.divideScalar(dist);
       _v1.multiplyScalar(sp.swimSpeed * speedMult);
 
-      const damp = 1 - Math.exp(-dt * (fastMode ? 4.4 : 2.2));
+      // Gentle neighbor separation so fish stay smart and avoid clipping through one another!
+      for (let j = 0; j < cachedFishArray.length; j++) {
+        if (j === fIdx) continue;
+        const other = cachedFishArray[j];
+        const dx = sim.pos.x - other.pos.x;
+        const dy = sim.pos.y - other.pos.y;
+        const dz = sim.pos.z - other.pos.z;
+        const dSq = dx * dx + dy * dy + dz * dz;
+        const minSep = sim.socialMode === 'pair' ? 1.15 : 1.75;
+        if (dSq > 0.01 && dSq < minSep * minSep) {
+          const push = (1 - Math.sqrt(dSq) / minSep) * 2.4;
+          _v1.x += dx * push;
+          _v1.y += dy * push;
+          _v1.z += dz * push;
+        }
+      }
+
+      const damp = 1 - Math.exp(-dt * (fastMode ? 4.4 : 2.3));
       sim.vel.lerp(_v1, damp);
       sim.pos.addScaledVector(sim.vel, dt);
 
@@ -1978,7 +2134,7 @@ export function createAquarium3D(
       BOUNDS.maxY = maxY;
       rebuildTankShell(halfWidth, maxY);
       defaultZ = computeFitDistance(width, height);
-      controls.maxDistance = Math.max(defaultZ * 1.18, 52);
+      controls.maxDistance = Math.max(defaultZ * 1.38, 85);
       if (camera.position.z > controls.maxDistance) {
         camera.position.z = defaultZ;
       }

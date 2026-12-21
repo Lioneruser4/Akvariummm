@@ -222,6 +222,8 @@ export function createCaseOpening(
   };
 }
 
+export const EGG_INTERVAL_MS = 6 * 60 * 60 * 1000; // 1 egg per 6 real hours = 2 eggs per 12h per fish
+
 export function createFishInstance(
   speciesId: string,
   source: OwnedFish['source'],
@@ -229,16 +231,18 @@ export function createFishInstance(
   initialHunger = 100
 ): OwnedFish {
   const species = getSpeciesById(speciesId);
+  const now = Date.now();
   return {
     uid: makeUid('fish', rng),
     speciesId: species.id,
     nickname: species.name,
-    acquiredAt: Date.now(),
+    acquiredAt: now,
     source,
     growth: Number((0.92 + rng() * 0.1).toFixed(2)),
     hueShift: Number(((rng() - 0.5) * 0.03).toFixed(3)),
     hunger: Math.max(0, Math.min(100, initialHunger)),
     hp: species.maxHp,
+    lastEggAt: now,
   };
 }
 
@@ -357,19 +361,27 @@ export function applyRealTimeElapsed(
   state: GameSaveData,
   elapsedMs: number,
   nowMs = Date.now()
-): { state: GameSaveData; starved: OwnedFish[]; newCarcasses: TankCarcass[] } {
+): { state: GameSaveData; starved: OwnedFish[]; newCarcasses: TankCarcass[]; newEggs: TankEgg[] } {
   const safeMs = Math.max(0, Math.min(elapsedMs, 14 * DAY_MS));
   if (safeMs <= 0) {
-    return { state: { ...state, lastTickAt: nowMs }, starved: [], newCarcasses: [] };
+    return { state: { ...state, lastTickAt: nowMs }, starved: [], newCarcasses: [], newEggs: [] };
   }
 
   const elapsedHours = safeMs / (60 * 60 * 1000);
   const nextTotalMs = state.totalElapsedMs + safeMs;
   const nextDayCount = Math.floor(nextTotalMs / DAY_MS) + 1;
 
+  // Track which fish already have an uncollected egg waiting in the tank
+  const uncollectedParents = new Set<string>();
+  for (const egg of state.eggs) {
+    if (!egg.collected) uncollectedParents.add(egg.parentFishUid);
+  }
+
   const survivors: OwnedFish[] = [];
   const starved: OwnedFish[] = [];
   const newCarcasses: TankCarcass[] = [];
+  const newEggs: TankEgg[] = [];
+  let totalEggCount = state.eggs.length;
 
   for (const fish of state.fish) {
     const sp = getSpeciesById(fish.speciesId);
@@ -378,22 +390,50 @@ export function applyRealTimeElapsed(
     if (nextHunger <= 0) {
       starved.push({ ...fish, hunger: 0 });
       newCarcasses.push(createCarcassInstance(fish, 'starvation'));
-    } else {
-      survivors.push({ ...fish, hunger: Number(nextHunger.toFixed(3)) });
+      continue;
     }
+
+    let nextLastEggAt = typeof fish.lastEggAt === 'number' && Number.isFinite(fish.lastEggAt)
+      ? fish.lastEggAt
+      : nowMs;
+
+    // 12-hour real-time cycle: 2 eggs / 12h (1 egg every 6h). Pauses while fish has an uncollected egg!
+    if (uncollectedParents.has(fish.uid)) {
+      nextLastEggAt = nowMs;
+    } else if (
+      nextHunger >= 35 &&
+      totalEggCount < MAX_TANK_EGGS &&
+      nowMs - nextLastEggAt >= EGG_INTERVAL_MS
+    ) {
+      const laid = createEggInstance(fish);
+      laid.createdAt = nowMs;
+      newEggs.push(laid);
+      uncollectedParents.add(fish.uid);
+      totalEggCount += 1;
+      nextLastEggAt = nowMs;
+    }
+
+    survivors.push({
+      ...fish,
+      hunger: Number(nextHunger.toFixed(3)),
+      lastEggAt: nextLastEggAt,
+    });
   }
 
   const combinedCarcasses = [...state.carcasses, ...newCarcasses].slice(-MAX_TANK_CARCASSES);
+  const combinedEggs = newEggs.length > 0 ? [...state.eggs, ...newEggs].slice(0, MAX_TANK_EGGS) : state.eggs;
 
   return {
     starved,
     newCarcasses,
+    newEggs,
     state: {
       ...state,
       dayCount: nextDayCount,
       totalElapsedMs: nextTotalMs,
       lastTickAt: nowMs,
       fish: survivors,
+      eggs: combinedEggs,
       carcasses: combinedCarcasses,
       totalFishDied: state.totalFishDied + starved.length,
     },
@@ -620,14 +660,19 @@ export function spinMoneyWheel(
   if (state.balance < safeBet) {
     return { ok: false, error: 'Yetersiz bakiye.' };
   }
-  const totalWeight = WHEEL_SEGMENTS.reduce((sum, seg) => sum + seg.weight, 0);
+  // Anti-streak: NEVER allow 0x twice in a row!
+  const disallowZero = state.lastWheelMultiplier === 0;
+  const candidates = WHEEL_SEGMENTS.map((seg, idx) => ({ seg, idx })).filter(
+    ({ seg }) => !(disallowZero && seg.multiplier === 0)
+  );
+  const totalWeight = candidates.reduce((sum, item) => sum + item.seg.weight, 0);
   const roll = Math.min(0.999999, Math.max(0, rng())) * totalWeight;
   let acc = 0;
-  let segmentIndex = 0;
-  for (let i = 0; i < WHEEL_SEGMENTS.length; i++) {
-    acc += WHEEL_SEGMENTS[i].weight;
+  let segmentIndex = candidates[0].idx;
+  for (let i = 0; i < candidates.length; i++) {
+    acc += candidates[i].seg.weight;
     if (roll < acc) {
-      segmentIndex = i;
+      segmentIndex = candidates[i].idx;
       break;
     }
   }
@@ -641,6 +686,7 @@ export function spinMoneyWheel(
     state: {
       ...state,
       balance: state.balance - safeBet + winAmount,
+      lastWheelMultiplier: segment.multiplier,
     },
   };
 }
@@ -806,6 +852,10 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
               typeof f.hp === 'number' && Number.isFinite(f.hp)
                 ? Math.max(1, Math.min(sp.maxHp, f.hp))
                 : sp.maxHp,
+            lastEggAt:
+              typeof f.lastEggAt === 'number' && Number.isFinite(f.lastEggAt)
+                ? f.lastEggAt
+                : Date.now(),
           };
         })
         .slice(0, MAX_TANK_FISH)
@@ -901,6 +951,10 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
     totalCarcassesCleaned: typeof obj.totalCarcassesCleaned === 'number' ? Math.max(0, Math.round(obj.totalCarcassesCleaned)) : 0,
     bestDropValue: typeof obj.bestDropValue === 'number' ? Math.max(0, Math.round(obj.bestDropValue)) : 0,
     muted: Boolean(obj.muted),
+    lastWheelMultiplier:
+      typeof obj.lastWheelMultiplier === 'number' && Number.isFinite(obj.lastWheelMultiplier)
+        ? obj.lastWheelMultiplier
+        : null,
     qualityMode:
       obj.qualityMode === 'low' || obj.qualityMode === 'high' || obj.qualityMode === 'auto'
         ? obj.qualityMode

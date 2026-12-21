@@ -45,8 +45,10 @@ interface HudAndDockProps {
   lang: LangCode;
   activeTab: DockTab;
   dockHidden: boolean;
+  feedMode: boolean;
   selectedFish: OwnedFish | null;
   onSelectTab: (tab: DockTab) => void;
+  onToggleFeedMode: () => void;
   onOpenWheel: () => void;
   onRescueStarterFish: () => void;
   onUpgradeTank: () => void;
@@ -83,8 +85,10 @@ export function HudAndDock({
   lang,
   activeTab,
   dockHidden,
+  feedMode,
   selectedFish,
   onSelectTab,
+  onToggleFeedMode,
   onOpenWheel,
   onRescueStarterFish,
   onUpgradeTank,
@@ -353,6 +357,26 @@ export function HudAndDock({
         >
           <button
             type="button"
+            onClick={onToggleFeedMode}
+            data-testid="feed-mode-toggle-btn"
+            aria-label={feedMode ? 'Yem modunu kapat' : 'Yem modunu aç'}
+            title={feedMode ? 'Yem modu açık — kapatmak için tekrar dokun' : 'Yem atmak için dokun'}
+            className="w-11 h-11 rounded-2xl flex items-center justify-center border-2 active:scale-[0.94] transition-all cursor-pointer mb-1"
+            style={{
+              background: feedMode
+                ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
+                : 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
+              borderColor: feedMode ? '#fef08a' : 'rgba(186,230,253,0.28)',
+              color: feedMode ? '#041824' : '#fde047',
+              boxShadow: feedMode
+                ? '0 0 22px rgba(245, 183, 39, 0.65), 0 6px 16px rgba(0,0,0,0.4)'
+                : '0 6px 16px rgba(0,0,0,0.36)',
+            }}
+          >
+            <Utensils className="w-[19px] h-[19px]" />
+          </button>
+          <button
+            type="button"
             onClick={() => {
               soundEngine.playTap();
               onZoomIn();
@@ -396,6 +420,21 @@ export function HudAndDock({
           >
             <Maximize2 className="w-[18px] h-[18px]" />
           </button>
+        </div>
+      )}
+
+      {feedMode && activeTab === 'none' && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full text-xs font-extrabold text-[#041824] border border-[#fef08a] pointer-events-none whitespace-nowrap"
+          style={{
+            bottom: dockHidden
+              ? 'max(64px, calc(env(safe-area-inset-bottom) + 56px))'
+              : 'max(106px, calc(env(safe-area-inset-bottom) + 96px))',
+            background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+            boxShadow: '0 8px 22px rgba(245, 183, 39, 0.45)',
+          }}
+        >
+          Yemlemek için suya dokun · ({activeFood.name} x{activeFoodCount})
         </div>
       )}
 

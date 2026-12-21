@@ -1380,16 +1380,17 @@ export const DECOR_CATALOG: DecorDefinition[] = [
   },
   {
     id: 'decor_car_plain',
-    name: 'Sade Retro Araba',
+    name: 'Ferrari 458 Kırmızı',
     rarity: 'rare',
     kind: 'car_plain',
-    isLit: false,
-    price: 540,
+    isLit: true,
+    price: 580,
     defaultX: -2.4,
     defaultZ: -1.8,
     scale: 1.0,
-    accentColor: '#60a5fa',
-    description: 'Okyanus dibine batmış klasik nostaljik 3D otomobil.',
+    accentColor: '#ef4444',
+    modelFile: 'models/decor/ferrari.glb',
+    description: 'Gerçekçi 3D Ferrari 458 Italia — parlak Rosso Corsa boya ve LED farlar!',
   },
   {
     id: 'decor_house_lit',
@@ -1406,16 +1407,17 @@ export const DECOR_CATALOG: DecorDefinition[] = [
   },
   {
     id: 'decor_car_lit',
-    name: 'Işıklı Spor Araba',
+    name: 'Işıklı Safir Ferrari 458',
     rarity: 'epic',
     kind: 'car_lit',
     isLit: true,
-    price: 1120,
+    price: 1250,
     defaultX: 1.8,
     defaultZ: -0.9,
     scale: 1.05,
     accentColor: '#22d3ee',
-    description: 'Farları ve neon alt ışığı yanan 3D sualtı spor arabası!',
+    modelFile: 'models/decor/ferrari.glb',
+    description: 'Farları ve mavi neon alt ışığı yanan gerçek 3D Ferrari 458!',
   },
   {
     id: 'decor_viking',
@@ -1523,6 +1525,34 @@ export const DECOR_CATALOG: DecorDefinition[] = [
     scale: 1.15,
     accentColor: '#f97316',
     description: 'Zirvesinden sıcak lav ışığı ve yoğun baloncuk püskürten bazalt volkan.',
+  },
+  {
+    id: 'decor_ferrari_black',
+    name: 'Matte Siyah Ferrari 458',
+    rarity: 'legendary',
+    kind: 'ferrari_black',
+    isLit: true,
+    price: 1750,
+    defaultX: -5.4,
+    defaultZ: -1.1,
+    scale: 1.08,
+    accentColor: '#f43f5e',
+    modelFile: 'models/decor/ferrari.glb',
+    description: 'Mat siyah gövde, kırmızı neon alt aydınlatmalı gerçek 3D Ferrari 458!',
+  },
+  {
+    id: 'decor_ferrari_gold',
+    name: 'Altın Ferrari 458 ★',
+    rarity: 'gold',
+    kind: 'ferrari_gold',
+    isLit: true,
+    price: 2950,
+    defaultX: 4.5,
+    defaultZ: -0.6,
+    scale: 1.12,
+    accentColor: '#facc15',
+    modelFile: 'models/decor/ferrari.glb',
+    description: '24 ayar metalik altın boyalı, spot farlı koleksiyonluk 3D Ferrari 458!',
   },
 ];
 
@@ -1669,30 +1699,30 @@ export interface WheelSegment {
 
 /**
  * 16 balanced slices summing to weight 100.00 (22.5° per slice):
- * - 0x ×3 (45.0% total)
- * - 1x ×1 (6.0%)
- * - 1.5x ×2 (21.0% total)
- * - 2x ×2 (15.0% total)
- * - 3x ×1 (6.0%), 5x ×1 (3.5%), 10x ×1 (2.0%)
- * - 50x★ (0.7%), 75x★ (0.45%), 100x★ (0.25% rare)
+ * - 0x ×3 (12.0% total, NEVER consecutive!)
+ * - 1x ×1 (18.0%)
+ * - 1.5x ×2 (19.0% total)
+ * - 2x ×2 (22.0% total)
+ * - 3x ×1 (13.0%), 5x ×1 (9.0%), 10x ×1 (5.75%)  -> 2x–10x = ~50%
+ * - 50x★ (0.6%), 75x★ (0.35%), 100x★ (0.2% hard!)
  * - 500x★ (0.07% ultra rare), 1000x★ (0.03% mythic jackpot)
  */
 export const WHEEL_SEGMENTS: WheelSegment[] = [
-  { multiplier: 0, label: '0x', color: '#334155', weight: 15 },
-  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 10.5 },
-  { multiplier: 50, label: '50x★', color: '#d97706', weight: 0.7 },
-  { multiplier: 2, label: '2x', color: '#2563eb', weight: 7.5 },
-  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 6.0 },
-  { multiplier: 0, label: '0x', color: '#0f172a', weight: 15 },
-  { multiplier: 100, label: '100x★', color: '#b45309', weight: 0.25 },
-  { multiplier: 1, label: '1x', color: '#0d9488', weight: 6.0 },
-  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 10.5 },
-  { multiplier: 75, label: '75x★', color: '#ea580c', weight: 0.45 },
-  { multiplier: 0, label: '0x', color: '#1e293b', weight: 15 },
-  { multiplier: 2, label: '2x', color: '#1d4ed8', weight: 7.5 },
-  { multiplier: 5, label: '5x', color: '#c026d3', weight: 3.5 },
+  { multiplier: 0, label: '0x', color: '#334155', weight: 4.0 },
+  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 9.5 },
+  { multiplier: 50, label: '50x★', color: '#d97706', weight: 0.6 },
+  { multiplier: 2, label: '2x', color: '#2563eb', weight: 11.0 },
+  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 13.0 },
+  { multiplier: 0, label: '0x', color: '#0f172a', weight: 4.0 },
+  { multiplier: 100, label: '100x★', color: '#b45309', weight: 0.2 },
+  { multiplier: 1, label: '1x', color: '#0d9488', weight: 18.0 },
+  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 9.5 },
+  { multiplier: 75, label: '75x★', color: '#ea580c', weight: 0.35 },
+  { multiplier: 0, label: '0x', color: '#1e293b', weight: 4.0 },
+  { multiplier: 2, label: '2x', color: '#1d4ed8', weight: 11.0 },
+  { multiplier: 5, label: '5x', color: '#c026d3', weight: 9.0 },
   { multiplier: 500, label: '500x★', color: '#9f1239', weight: 0.07 },
-  { multiplier: 10, label: '10x', color: '#dc2626', weight: 2.0 },
+  { multiplier: 10, label: '10x', color: '#dc2626', weight: 5.75 },
   { multiplier: 1000, label: '1000x★', color: '#a16207', weight: 0.03 },
 ];
 

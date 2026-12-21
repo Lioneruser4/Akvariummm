@@ -78,7 +78,22 @@ class AquariumAudio {
 
   public preloadAll(): void {
     if (typeof window === 'undefined') return;
-    (Object.keys(SOUND_FILES) as SoundKey[]).forEach((key) => {
+    const activeKeys: SoundKey[] = [
+      'wheel_tick',
+      'wheel_stop',
+      'case_tick',
+      'case_open',
+      'reveal_common',
+      'reveal_rare',
+      'reveal_epic',
+      'reveal_gold',
+      'coin',
+      'coins_big',
+      'feed_plop',
+      'lose',
+      'jackpot',
+    ];
+    activeKeys.forEach((key) => {
       void this.loadBuffer(key);
     });
   }
@@ -150,25 +165,18 @@ class AquariumAudio {
     return this.muted;
   }
 
-  public playTap(): void {
-    this.playBuffer('tap', 0.42, 0.98 + Math.random() * 0.08);
-  }
+  // Menu / UI / ambient sounds disabled per user request (only wheel, case, and feed sounds play!)
+  public playTap(): void {}
 
-  public playClick(): void {
-    this.playBuffer('click', 0.48, 0.96 + Math.random() * 0.08);
-  }
+  public playClick(): void {}
 
-  public playBubble(pitchScale = 1): void {
-    this.playBuffer('bubble', 0.45, Math.max(0.7, Math.min(1.45, pitchScale * (0.94 + Math.random() * 0.12))));
-  }
+  public playBubble(_pitchScale = 1): void {}
 
   public playFeedPlop(): void {
-    this.playBuffer('feed_plop', 0.52, 0.92 + Math.random() * 0.18);
+    this.playBuffer('feed_plop', 0.54, 0.92 + Math.random() * 0.18);
   }
 
-  public playCoin(): void {
-    this.playBuffer('coin', 0.55, 0.98 + Math.random() * 0.06);
-  }
+  public playCoin(): void {}
 
   public playBigWin(): void {
     this.playBuffer('reveal_gold', 0.58, 1.0);
@@ -179,21 +187,21 @@ class AquariumAudio {
     this.playBuffer('jackpot', 0.78, 1.0);
   }
 
-  public playLose(): void {
+  public playLose(): void {}
+
+  public playWheelWin(): void {
+    this.playBuffer('coin', 0.55, 0.98 + Math.random() * 0.06);
+  }
+
+  public playWheelLose(): void {
     this.playBuffer('lose', 0.44, 0.98);
   }
 
-  public playEggLay(): void {
-    this.playBuffer('bubble', 0.34, 0.85);
-  }
+  public playEggLay(): void {}
 
-  public playEggCollect(): void {
-    this.playBuffer('egg_collect', 0.52, 1.0);
-  }
+  public playEggCollect(): void {}
 
-  public playHatch(): void {
-    this.playBuffer('hatch', 0.46, 1.0);
-  }
+  public playHatch(): void {}
 
   public playWheelTick(speedRatio = 1): void {
     const now = performance.now();
@@ -244,13 +252,9 @@ class AquariumAudio {
     this.playBuffer('reveal_common', 0.48, 1.0);
   }
 
-  public playBite(): void {
-    this.playBuffer('bite', 0.56, 0.9 + Math.random() * 0.16);
-  }
+  public playBite(): void {}
 
-  public playFishDied(): void {
-    this.playBuffer('lose', 0.42, 0.88);
-  }
+  public playFishDied(): void {}
 }
 
 export const soundEngine = new AquariumAudio();

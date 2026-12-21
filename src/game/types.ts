@@ -102,7 +102,9 @@ export type DecorKind =
   | 'led_arch_lit'
   | 'pearl_lamp_lit'
   | 'volcano_lit'
-  | 'bubble_wall_lit';
+  | 'bubble_wall_lit'
+  | 'ferrari_black'
+  | 'ferrari_gold';
 
 export interface DecorTransform {
   x: number;
@@ -135,6 +137,7 @@ export interface OwnedFish {
   hueShift: number;
   hunger: number; // 0..100
   hp: number; // 0..maxHp
+  lastEggAt?: number; // timestamp of last laid egg (1 egg every 6 real hours = 2 per 12h)
 }
 
 export interface TankEgg {
@@ -231,5 +234,6 @@ export interface GameSaveData {
   totalCarcassesCleaned: number;
   bestDropValue: number;
   muted: boolean;
+  lastWheelMultiplier?: number | null;
   qualityMode?: 'auto' | 'low' | 'high';
 }

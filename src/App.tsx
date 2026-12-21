@@ -18,7 +18,6 @@ import {
   claimFreeStarterPack,
   consumeFoodUnit,
   createCaseOpening,
-  createEggInstance,
   createFishInstance,
   createInitialSaveState,
   discardCarcass,
@@ -80,6 +79,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<DockTab>('none');
   const [dockHidden, setDockHidden] = useState(false);
+  const [feedMode, setFeedMode] = useState(false);
   const [selectedFishUid, setSelectedFishUid] = useState<string | null>(null);
   const [decorEditMode, setDecorEditMode] = useState(false);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
@@ -99,8 +99,10 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const saveRef = useRef<GameSaveData>(save);
   const screenRef = useRef<GameScreenState>(screenState);
+  const feedModeRef = useRef<boolean>(feedMode);
   saveRef.current = save;
   screenRef.current = screenState;
+  feedModeRef.current = feedMode;
 
   const showToast = useCallback((text: string) => {
     setToast({ id: Date.now() + Math.random(), text });
@@ -192,6 +194,8 @@ export default function App() {
   }, []);
 
   const handleWaterTapFeed = useCallback((): string | null => {
+    // Only drop food when the user explicitly turns ON the Yem Kabı (feed bowl) toggle!
+    if (!feedModeRef.current) return null;
     const current = saveRef.current;
     const res = consumeFoodUnit(current, current.selectedFoodId);
     if (!res.ok) {
@@ -248,6 +252,7 @@ export default function App() {
       const enabled = next ?? !prev;
       if (enabled) {
         setActiveTab('none');
+        setFeedMode(false);
         setSelectedFishUid(null);
         setSelectedDecorId(decorId ?? saveRef.current.activeDecorIds[0] ?? null);
       } else {
@@ -385,22 +390,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [screenState, showToast]);
 
-  // Realistic Egg Laying Loop
-  useEffect(() => {
-    if (screenState !== 'playing') return;
-    const timer = window.setInterval(() => {
-      setSave((prev) => {
-        if (prev.fish.length === 0 || prev.eggs.length >= MAX_TANK_EGGS) return prev;
-        const healthy = prev.fish.filter((f) => f.hunger >= 35);
-        if (healthy.length === 0) return prev;
-        const parent = healthy[Math.floor(Math.random() * healthy.length)];
-        const newEgg = createEggInstance(parent);
-        soundEngine.playEggLay();
-        return { ...prev, eggs: [...prev.eggs, newEgg] };
-      });
-    }, 38000);
-    return () => clearInterval(timer);
-  }, [screenState]);
+  // Real-time egg laying (2 eggs per 12h per fish, paused until collected) is handled inside applyRealTimeElapsed both online & offline!
 
   const handleLogin = useCallback(
     (name: string) => {
@@ -605,8 +595,12 @@ export default function App() {
         showToast(res.error);
         return null;
       }
-      // Deduct bet immediately so balance cannot double-spend during animation
-      setSave((prev) => ({ ...prev, balance: Math.max(0, prev.balance - bet) }));
+      // Deduct bet immediately so balance cannot double-spend during animation & store last spin for anti-streak
+      setSave((prev) => ({
+        ...prev,
+        balance: Math.max(0, prev.balance - bet),
+        lastWheelMultiplier: res.multiplier,
+      }));
       return {
         segmentIndex: res.segmentIndex,
         multiplier: res.multiplier,
@@ -700,10 +694,24 @@ export default function App() {
           lang={lang}
           activeTab={activeTab}
           dockHidden={dockHidden}
+          feedMode={feedMode}
           selectedFish={selectedFish}
           onSelectTab={(tab) => {
-            if (tab !== 'none') setDecorEditMode(false);
+            if (tab !== 'none') {
+              setDecorEditMode(false);
+              setFeedMode(false);
+            }
             setActiveTab(tab);
+          }}
+          onToggleFeedMode={() => {
+            setFeedMode((prev) => {
+              const next = !prev;
+              if (next) {
+                setActiveTab('none');
+                setDecorEditMode(false);
+              }
+              return next;
+            });
           }}
           onOpenWheel={() => setWheelOpen(true)}
           onRescueStarterFish={handleRescueStarterFish}
