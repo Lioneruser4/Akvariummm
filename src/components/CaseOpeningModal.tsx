@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FastForward, Plus, Sparkles, X } from 'lucide-react';
+import { soundEngine } from '../game/audio';
+import { formatCoins, getCaseById, getFoodById, getSpeciesById, RARITIES } from '../game/catalog';
+import { LangCode, getText } from '../game/i18n';
+import { CaseOpeningResult } from '../game/types';
+import { CaseSvg, CoinSvg, FishPreviewIcon } from './FishPreviewIcon';
+
+interface CaseOpeningModalProps {
+  opening: CaseOpeningResult;
+  lang: LangCode;
+  onAddFishToTank: (speciesId: string) => void;
+  onQuickSellFish: (speciesId: string) => void;
+  onClaimFood: (foodId: string, qty: number) => void;
+  onOpenAnother: (caseId: string) => void;
+  onClose: () => void;
+}
+
+const CARD_W = 138;
+const CARD_GAP = 10;
+const STEP_W = CARD_W + CARD_GAP;
+
+function FoodOrbIcon({ color, emissiveColor, size = 44 }: { color: string; emissiveColor?: string; size?: number }) {
+  return (
+    <div
+      className="rounded-full flex items-center justify-center shadow-lg"
+      style={{
+        width: size,
+        height: size,
+        background: `radial-gradient(circle at 34% 32%, #ffffffaa 0%, ${color} 55%, #09131c 100%)`,
+        boxShadow: `0 0 18px ${emissiveColor ?? color}88`,
+      }}
+    >
+      <Sparkles className="w-4 h-4 text-white/90" />
+    </div>
+  );
+}
+
+export function CaseOpeningModal({
+  opening,
+  lang,
+  onAddFishToTank,
+  onQuickSellFish,
+  onClaimFood,
+  onOpenAnother,
+  onClose,
+}: CaseOpeningModalProps) {
+  const t = getText(lang);
+  const [phase, setPhase] = useState<'spinning' | 'revealed'>('spinning');
+  const [offsetX, setOffsetX] = useState(0);
+  const [fastSpin, setFastSpin] = useState(false);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number>(0);
+  const lastTickIndexRef = useRef<number>(-1);
+  const doneRef = useRef(false);
+
+  const caseDef = useMemo(() => getCaseById(opening.caseId), [opening.caseId]);
+  const isFood = opening.kind === 'food';
+  const winnerSpecies = useMemo(
+    () => (isFood ? null : getSpeciesById(opening.winnerItemId)),
+    [isFood, opening.winnerItemId]
+  );
+  const winnerFood = useMemo(
+    () => (isFood ? getFoodById(opening.winnerItemId) : null),
+    [isFood, opening.winnerItemId]
+  );
+  const winnerRarity = RARITIES[isFood ? winnerFood!.rarity : winnerSpecies!.rarity];
+
+  useEffect(() => {
+    setPhase('spinning');
+    doneRef.current = false;
+    lastTickIndexRef.current = -1;
+    soundEngine.playCaseOpen();
+
+    const containerW = viewportRef.current?.clientWidth || 720;
+    const jitter = ((opening.winnerIndex * 17) % 34) - 17;
+    const targetX = opening.winnerIndex * STEP_W + CARD_W / 2 - containerW / 2 + jitter;
+    const durationMs = fastSpin ? 1500 : 3900;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3.8);
+      const currentX = eased * targetX;
+      setOffsetX(currentX);
+
+      const centerSlot = Math.floor((currentX + containerW / 2) / STEP_W);
+      if (centerSlot !== lastTickIndexRef.current && centerSlot >= 0) {
+        lastTickIndexRef.current = centerSlot;
+        soundEngine.playCaseTick(1 - t);
+      }
+
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(step);
+      } else if (!doneRef.current) {
+        doneRef.current = true;
+        setPhase('revealed');
+        soundEngine.playCaseReveal(winnerRarity.id);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [opening, fastSpin, winnerRarity.id]);
+
+  const skipSpin = () => {
+    if (doneRef.current) return;
+    cancelAnimationFrame(rafRef.current);
+    const containerW = viewportRef.current?.clientWidth || 720;
+    setOffsetX(opening.winnerIndex * STEP_W + CARD_W / 2 - containerW / 2);
+    doneRef.current = true;
+    setPhase('revealed');
+    soundEngine.playCaseReveal(winnerRarity.id);
+  };
+
+  return (
+    <div
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain touch-pan-y"
+      style={{ backgroundColor: 'rgba(3, 14, 24, 0.86)' }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${caseDef.name} açılımı`}
+    >
+      <div
+        className="my-auto w-full max-w-4xl max-h-[94dvh] rounded-2xl border flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: 'rgba(8, 28, 44, 0.98)',
+          borderColor: phase === 'revealed' ? winnerRarity.borderTint : 'rgba(125, 211, 252, 0.22)',
+          boxShadow:
+            phase === 'revealed'
+              ? `0 24px 80px ${winnerRarity.glowTint}`
+              : '0 24px 70px rgba(0,0,0,0.65)',
+        }}
+      >
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-5 py-3 border-b border-white/10">
+          <div className="flex items-center gap-3">
+            <CaseSvg accent={caseDef.accentColor} className="w-10 h-8" />
+            <div>
+              <h2 className="font-display font-bold text-lg text-white leading-tight">{caseDef.name}</h2>
+              <p className="text-xs text-sky-200/70">
+                {phase === 'spinning'
+                  ? t.wheelSpinning
+                  : `${winnerRarity.csLabel} · ${winnerRarity.label}`}
+                {' · '}
+                <span className="text-emerald-300 font-semibold">Min. %80 Değer</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {phase === 'spinning' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  skipSpin();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-100 bg-white/10 hover:bg-white/20 cursor-pointer"
+              >
+                <FastForward className="w-3.5 h-3.5" />
+                {t.skip}
+              </button>
+            )}
+            <label className="inline-flex items-center gap-1.5 text-xs text-sky-100/80 px-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={fastSpin}
+                onChange={(e) => {
+                  soundEngine.playTap();
+                  setFastSpin(e.target.checked);
+                }}
+                className="accent-[#f5b727]"
+              />
+              {t.fast}
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                onClose();
+              }}
+              aria-label={t.close}
+              className="p-2 rounded-lg text-sky-200/80 hover:text-white hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {phase === 'spinning' ? (
+          <div
+            data-testid="case-modal-scroll"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y drawer-scroll px-4 sm:px-5 py-5 sm:py-9"
+          >
+            <div
+              ref={viewportRef}
+              className="relative w-full h-44 rounded-xl overflow-hidden border border-sky-200/15"
+              style={{ backgroundColor: 'rgba(4, 15, 25, 0.92)' }}
+            >
+              <div
+                className="absolute inset-y-0 left-0 w-24 z-20 pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, rgba(4,15,25,0.98), rgba(4,15,25,0))' }}
+              />
+              <div
+                className="absolute inset-y-0 right-0 w-24 z-20 pointer-events-none"
+                style={{ background: 'linear-gradient(270deg, rgba(4,15,25,0.98), rgba(4,15,25,0))' }}
+              />
+              <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[3px] z-30 bg-[#f5b727] shadow-[0_0_14px_rgba(245,183,39,0.9)]" />
+              <div
+                className="absolute top-4 bottom-4 left-0 flex items-center"
+                style={{
+                  gap: `${CARD_GAP}px`,
+                  transform: `translate3d(${-offsetX}px, 0, 0)`,
+                  willChange: 'transform',
+                }}
+              >
+                {opening.strip.map((slot) => {
+                  const r = RARITIES[slot.rarity];
+                  if (slot.kind === 'food') {
+                    const food = getFoodById(slot.itemId);
+                    return (
+                      <div
+                        key={slot.key}
+                        className="shrink-0 h-36 rounded-lg flex flex-col justify-between overflow-hidden border"
+                        style={{
+                          width: `${CARD_W}px`,
+                          background: `linear-gradient(180deg, rgba(16,42,62,0.95) 0%, ${r.bgTint} 100%)`,
+                          borderColor: 'rgba(255,255,255,0.12)',
+                        }}
+                      >
+                        <div className="flex-1 flex items-center justify-center p-2">
+                          <FoodOrbIcon color={food.color} emissiveColor={food.emissiveColor} size={50} />
+                        </div>
+                        <div
+                          className="px-2.5 py-1.5 border-t"
+                          style={{ backgroundColor: 'rgba(5, 19, 31, 0.92)', borderColor: r.color, borderTopWidth: '3px' }}
+                        >
+                          <div className="text-[11px] font-semibold text-white truncate">{food.name}</div>
+                          <div className="text-[10px] font-mono-num" style={{ color: r.color }}>
+                            x{slot.grantQty ?? food.packQty} · +{Math.round(food.growthGain * 100)}% büyüme
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+                  const sp = getSpeciesById(slot.itemId);
+                  return (
+                    <div
+                      key={slot.key}
+                      className="shrink-0 h-36 rounded-lg flex flex-col justify-between overflow-hidden border"
+                      style={{
+                        width: `${CARD_W}px`,
+                        background: `linear-gradient(180deg, rgba(16,42,62,0.95) 0%, ${r.bgTint} 100%)`,
+                        borderColor: 'rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      <div className="flex-1 flex items-center justify-center p-2">
+                        <FishPreviewIcon species={sp} className="w-24 h-16" />
+                      </div>
+                      <div
+                        className="px-2.5 py-1.5 border-t"
+                        style={{ backgroundColor: 'rgba(5, 19, 31, 0.92)', borderColor: r.color, borderTopWidth: '3px' }}
+                      >
+                        <div className="text-[11px] font-semibold text-white truncate">{sp.name}</div>
+                        <div className="text-[10px] font-mono-num" style={{ color: r.color }}>
+                          {formatCoins(sp.sellPrice)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            data-testid="case-modal-scroll"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y drawer-scroll px-4 sm:px-6 py-5 sm:py-7 flex flex-col items-center text-center reveal-pop"
+          >
+            <div
+              className="w-full max-w-md rounded-2xl p-6 border mb-5"
+              style={{
+                background: `radial-gradient(circle at 50% 35%, ${winnerRarity.glowTint}, rgba(8, 28, 44, 0.92) 72%)`,
+                borderColor: winnerRarity.borderTint,
+              }}
+            >
+              <div className="text-xs font-semibold tracking-wider mb-1" style={{ color: winnerRarity.color }}>
+                {winnerRarity.csLabel} · {winnerRarity.label}
+              </div>
+              <h3 className="font-display font-extrabold text-3xl text-white mb-4">
+                {isFood ? `${winnerFood!.name} (x${opening.winnerQty})` : winnerSpecies!.name}
+              </h3>
+              <div className="flex justify-center py-3">
+                {isFood ? (
+                  <FoodOrbIcon color={winnerFood!.color} emissiveColor={winnerFood!.emissiveColor} size={86} />
+                ) : (
+                  <FishPreviewIcon species={winnerSpecies!} className="w-56 h-36" />
+                )}
+              </div>
+              {isFood ? (
+                <div className="mt-3 text-sm text-sky-100/85 font-mono-num">
+                  +{winnerFood!.hungerRestore} tokluk · +{Math.round(winnerFood!.growthGain * 100)}% büyüme
+                  <div className="mt-1.5 text-xs font-bold text-emerald-300">
+                    Değer: {formatCoins(winnerFood!.packPrice)} (%{Math.round((winnerFood!.packPrice / caseDef.price) * 100)})
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-col items-center gap-1.5 text-sm text-sky-100/85 font-mono-num">
+                  <div className="flex items-center justify-center gap-4">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CoinSvg className="w-4 h-4" />
+                      {t.value}: {formatCoins(winnerSpecies!.sellPrice)}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{t.eggValue}: {formatCoins(winnerSpecies!.eggValue)}</span>
+                  </div>
+                  <div
+                    className="text-xs font-bold px-2.5 py-0.5 rounded-full border"
+                    style={{
+                      color: winnerSpecies!.sellPrice >= caseDef.price ? '#86efac' : '#fde047',
+                      borderColor: winnerSpecies!.sellPrice >= caseDef.price ? 'rgba(74,222,128,0.45)' : 'rgba(253,224,71,0.45)',
+                      backgroundColor: winnerSpecies!.sellPrice >= caseDef.price ? 'rgba(22,101,52,0.35)' : 'rgba(113,63,18,0.35)',
+                    }}
+                  >
+                    {winnerSpecies!.sellPrice >= caseDef.price
+                      ? `+${formatCoins(winnerSpecies!.sellPrice - caseDef.price)} Kâr! (%${Math.round((winnerSpecies!.sellPrice / caseDef.price) * 100)})`
+                      : `Geri Dönüş: %${Math.round((winnerSpecies!.sellPrice / caseDef.price) * 100)}`}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {isFood ? (
+                <button
+                  type="button"
+                  onClick={() => onClaimFood(winnerFood!.id, opening.winnerQty)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  {t.claimFood} (x{opening.winnerQty})
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onAddFishToTank(winnerSpecies!.id)}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#38bdf8] hover:bg-[#7dd3fc] cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t.addToTank}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onQuickSellFish(winnerSpecies!.id)}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#081f14] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                  >
+                    <CoinSvg className="w-4 h-4" />
+                    {t.quickSell} ({formatCoins(winnerSpecies!.sellPrice)})
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  onOpenAnother(caseDef.id);
+                }}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-sky-100 bg-white/10 hover:bg-white/20 cursor-pointer"
+              >
+                {t.openAgain} ({formatCoins(caseDef.price)})
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

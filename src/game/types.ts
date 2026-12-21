@@ -1,0 +1,204 @@
+export type RarityId = 'common' | 'rare' | 'epic' | 'legendary' | 'gold';
+
+export type FishTemperament = 'peaceful' | 'shark';
+
+export type GameScreenState = 'login' | 'title' | 'playing' | 'paused';
+
+export type DockTab = 'none' | 'shop' | 'foods' | 'decor' | 'cases' | 'wheel' | 'eggs' | 'inventory';
+
+export interface PlayerProfile {
+  id: string;
+  name: string;
+  username?: string;
+  source: 'telegram' | 'local';
+  createdAt: number;
+}
+
+export interface RarityMeta {
+  id: RarityId;
+  label: string;
+  csLabel: string;
+  color: string;
+  bgTint: string;
+  borderTint: string;
+  glowTint: string;
+  order: number;
+  starvationHours: number;
+}
+
+export interface FishSpecies {
+  id: string;
+  name: string;
+  latinName: string;
+  rarity: RarityId;
+  temperament: FishTemperament;
+  isShark: boolean;
+  caseOnly?: boolean; // Exclusive to CS2 cases (NOT sold directly in shop!)
+  buyPrice: number;
+  sellPrice: number; // Base sell price at growth 1.0
+  eggValue: number;
+  starvationHours: number; // 12h common, 24h rare, 48h epic, 60h legendary, 72h gold
+  maxHp: number;
+  attackDamage: number; // Only sharks deal damage
+  eggIntervalSec: number;
+  scale: number;
+  swimSpeed: number;
+  primaryColor: string;
+  secondaryColor: string;
+  emissiveColor?: string;
+  modelFile: string; // relative path like 'models/fish/clownfish.glb' or 'procedural:orca'
+  modelTint?: string;
+  modelPattern?: 'tiger' | 'mako' | 'gold_metallic' | 'obsidian_glow' | 'megalodon' | 'orca' | 'hammerhead' | 'leviathan';
+  modelForwardYaw?: number;
+  description: string;
+}
+
+export interface FoodDefinition {
+  id: string;
+  name: string;
+  rarity: RarityId;
+  packPrice: number;
+  packQty: number;
+  hungerRestore: number;
+  hpRestore: number;
+  growthGain: number; // Adds to fish.growth up to MAX_FISH_GROWTH
+  color: string;
+  emissiveColor?: string;
+  description: string;
+}
+
+export type DecorKind =
+  | 'house_plain'
+  | 'house_lit'
+  | 'car_plain'
+  | 'car_lit'
+  | 'castle_lit'
+  | 'lighthouse_lit'
+  | 'streetlight_lit'
+  | 'chest_lit'
+  | 'boat_plain'
+  | 'sail_ship'
+  | 'viking_boat';
+
+export interface DecorDefinition {
+  id: string;
+  name: string;
+  rarity: RarityId;
+  kind: DecorKind;
+  isLit: boolean;
+  price: number;
+  defaultX: number; // -20..20
+  defaultZ: number; // -7..4
+  scale: number;
+  accentColor: string;
+  modelFile?: string;
+  description: string;
+}
+
+export interface OwnedFish {
+  uid: string;
+  speciesId: string;
+  nickname: string;
+  acquiredAt: number;
+  source: 'starter' | 'shop' | 'egg' | 'case';
+  growth: number; // 0.85..2.10 (bigger fish sell for more!)
+  hueShift: number;
+  hunger: number; // 0..100
+  hp: number; // 0..maxHp
+}
+
+export interface TankEgg {
+  uid: string;
+  speciesId: string;
+  parentFishUid: string;
+  value: number;
+  createdAt: number;
+  x: number; // normalized 0.1..0.9 across tank width
+  y: number; // normalized 0.25..0.78 across tank height
+  z: number;
+  collected: boolean;
+}
+
+export interface TankCarcass {
+  uid: string;
+  speciesId: string;
+  cause: 'shark' | 'starvation';
+  growth: number;
+  x: number; // normalized 0.12..0.88
+  y: number; // world Y offset 0..1
+  createdAt: number;
+}
+
+export interface CaseOdds {
+  common: number;
+  rare: number;
+  epic: number;
+  legendary: number;
+  gold: number;
+}
+
+export interface CaseDefinition {
+  id: string;
+  kind: 'fish' | 'food';
+  name: string;
+  subtitle: string;
+  price: number;
+  accentColor: string;
+  accentDark: string;
+  odds: CaseOdds;
+  minValueRatio?: number; // Minimum item value guaranteed as fraction of case price (e.g. 0.8 = 80%)
+  dropPool: string[];
+}
+
+export interface RouletteItem {
+  key: string;
+  itemId: string;
+  kind: 'fish' | 'food';
+  rarity: RarityId;
+  grantQty?: number;
+}
+
+export interface CaseOpeningResult {
+  caseId: string;
+  kind: 'fish' | 'food';
+  winnerItemId: string;
+  winnerQty: number;
+  strip: RouletteItem[];
+  winnerIndex: number;
+}
+
+export interface TankUpgradeTier {
+  level: number;
+  name: Record<'tr' | 'az' | 'en', string>;
+  price: number;
+  maxFish: number;
+  worldHalfWidth: number;
+  maxY: number;
+}
+
+export interface GameSaveData {
+  version: number;
+  profile: PlayerProfile | null;
+  language: 'tr' | 'az' | 'en' | null;
+  tankLevel: number;
+  balance: number;
+  dayCount: number;
+  totalElapsedMs: number;
+  lastTickAt: number;
+  selectedFoodId: string;
+  foodInventory: Record<string, number>;
+  ownedDecorIds: string[];
+  activeDecorIds: string[];
+  fish: OwnedFish[];
+  eggs: TankEgg[];
+  carcasses: TankCarcass[];
+  totalEggsSold: number;
+  totalFishSold: number;
+  totalCasesOpened: number;
+  totalFishDied: number;
+  totalPredatorKills: number;
+  totalCarcassesCleaned: number;
+  bestDropValue: number;
+  muted: boolean;
+  qualityMode?: 'auto' | 'low' | 'high';
+}

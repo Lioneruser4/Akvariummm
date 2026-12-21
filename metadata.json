@@ -1,0 +1,6 @@
+{
+  "name": "Derin Resif 3D Akvaryum",
+  "description": "Tam ekran 3D akvaryum oyunu: canlı balıklar, yumurta kuluçka ve satışı, mağaza ve CS2 tarzı kasa açılımı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

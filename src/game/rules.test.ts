@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CASE_ONLY_FISH_CATALOG, SHOP_FISH_CATALOG, WHEEL_SEGMENTS, getSpeciesById } from './catalog';
+import {
+  applyRealTimeElapsed,
+  applySharkAttack,
+  buyDecor,
+  buyFish,
+  buyFoodPack,
+  claimFreeStarterPack,
+  createCaseOpening,
+  createFishInstance,
+  createInitialSaveState,
+  discardCarcass,
+  feedFishWithFood,
+  getFishSellValue,
+  normalizeOdds,
+  pickSharkTarget,
+  ROULETTE_WINNER_INDEX,
+  sellFish,
+  spinMoneyWheel,
+  toggleDecor,
+  upgradeTank,
+} from './rules';
+
+test('starter tank begins with exactly 5 peaceful fish and realistic balance', () => {
+  const s = createInitialSaveState();
+  assert.equal(s.fish.length, 5);
+  assert.ok(s.balance > 0 && s.balance <= 1000);
+  assert.ok(s.fish.every((f) => !getSpeciesById(f.speciesId).isShark));
+  assert.ok((s.foodInventory.food_basic ?? 0) >= 6);
+  assert.ok(s.ownedDecorIds.includes('decor_chest'));
+});
+
+test('real-time starvation kills common fish at 12h while rare survives until 24h and gold until 72h', () => {
+  let s = createInitialSaveState();
+  const common = { ...createFishInstance('clownfish', 'shop', () => 0.5, 100), uid: 'c1' };
+  const rare = { ...createFishInstance('blue_tang', 'shop', () => 0.5, 100), uid: 'r1' };
+  const gold = { ...createFishInstance('great_white', 'shop', () => 0.5, 100), uid: 'g1' };
+  s = { ...s, fish: [common, rare, gold], carcasses: [] };
+
+  const after12h = applyRealTimeElapsed(s, 12 * 3600 * 1000);
+  assert.equal(after12h.starved.length, 1);
+  assert.equal(after12h.starved[0].uid, 'c1');
+  assert.equal(after12h.newCarcasses.length, 1);
+  assert.equal(after12h.state.carcasses.length, 1);
+  assert.ok(after12h.state.fish.some((f) => f.uid === 'r1'));
+  assert.ok(after12h.state.fish.some((f) => f.uid === 'g1'));
+
+  const after24h = applyRealTimeElapsed(after12h.state, 12 * 3600 * 1000);
+  assert.equal(after24h.starved.length, 1);
+  assert.equal(after24h.starved[0].uid, 'r1');
+  assert.equal(after24h.state.fish.length, 1);
+  assert.equal(after24h.state.fish[0].uid, 'g1');
+  assert.ok(after24h.state.fish[0].hunger > 60);
+});
+
+test('only sharks hunt, always prioritizing the lowest rarity / cheapest fish first', () => {
+  const shark = { ...createFishInstance('great_white', 'shop', () => 0.5, 30), uid: 'sh' };
+  const epic = { ...createFishInstance('swordfish', 'shop', () => 0.5, 90), uid: 'ep' };
+  const commonCheap = { ...createFishInstance('neon_tetra', 'shop', () => 0.5, 90), uid: 'cc' };
+  const rare = { ...createFishInstance('blue_tang', 'shop', () => 0.5, 90), uid: 'rr' };
+
+  const target = pickSharkTarget(shark, [shark, epic, rare, commonCheap]);
+  assert.equal(target?.uid, 'cc');
+
+  // Non-sharks (swordfish/piranha) never pick prey
+  assert.equal(pickSharkTarget(epic, [shark, epic, rare, commonCheap]), null);
+});
+
+test('shark kill leaves half-eaten carcass in tank until discarded', () => {
+  const shark = { ...createFishInstance('great_white', 'shop', () => 0.5, 25), uid: 'sh' };
+  const prey = { ...createFishInstance('neon_tetra', 'shop', () => 0.5, 80), uid: 'py' };
+  const s = { ...createInitialSaveState(), fish: [shark, prey], carcasses: [] };
+
+  const atk = applySharkAttack(s, 'sh', 'py');
+  assert.equal(atk.killed?.uid, 'py');
+  assert.equal(atk.state.fish.length, 1);
+  assert.equal(atk.state.carcasses.length, 1);
+  assert.equal(atk.state.carcasses[0].cause, 'shark');
+
+  const cleaned = discardCarcass(atk.state, atk.state.carcasses[0].uid);
+  assert.equal(cleaned.ok, true);
+  if (cleaned.ok) {
+    assert.equal(cleaned.state.carcasses.length, 0);
+    assert.equal(cleaned.state.totalCarcassesCleaned, 1);
+  }
+});
+
+test('rarer food grows fish physically and increases its dynamic sell value', () => {
+  const s = createInitialSaveState();
+  const f = s.fish[0];
+  const baseVal = getFishSellValue(f);
+  const fedBasic = feedFishWithFood(s, f.uid, 'food_basic');
+  const fedGold = feedFishWithFood(fedBasic, f.uid, 'food_gold');
+  const updated = fedGold.fish[0];
+  assert.ok(updated.growth > f.growth);
+  assert.ok(getFishSellValue(updated) > baseVal);
+
+  const sold = sellFish(fedGold, f.uid);
+  assert.equal(sold.ok, true);
+  if (sold.ok) assert.ok(sold.earned > baseVal);
+});
+
+test('buying fish and food packs enforces realistic balance', () => {
+  let s = { ...createInitialSaveState(), balance: 150 };
+  const foodBuy = buyFoodPack(s, 'food_basic');
+  assert.equal(foodBuy.ok, true);
+  if (foodBuy.ok) s = foodBuy.state;
+
+  const priceyFish = buyFish(s, 'great_white');
+  assert.equal(priceyFish.ok, false);
+});
+
+test('buying and toggling 3D aquarium decorations updates ownership cleanly', () => {
+  let s = { ...createInitialSaveState(), balance: 1000 };
+  const res = buyDecor(s, 'decor_car_plain');
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    s = res.state;
+    assert.ok(s.ownedDecorIds.includes('decor_car_plain'));
+    assert.ok(s.activeDecorIds.includes('decor_car_plain'));
+    const toggled = toggleDecor(s, 'decor_car_plain');
+    assert.ok(!toggled.activeDecorIds.includes('decor_car_plain'));
+  }
+});
+
+test('fish and food CS2 cases normalize odds and place winner at ROULETTE_WINNER_INDEX', () => {
+  const fishRes = createCaseOpening('starter_case', () => 0.5);
+  assert.equal(fishRes.kind, 'fish');
+  assert.equal(fishRes.strip[ROULETTE_WINNER_INDEX].itemId, fishRes.winnerItemId);
+
+  const foodRes = createCaseOpening('food_case_basic', () => 0.85);
+  assert.equal(foodRes.kind, 'food');
+  assert.ok(foodRes.winnerQty >= 1);
+  assert.equal(foodRes.strip[ROULETTE_WINNER_INDEX].itemId, foodRes.winnerItemId);
+
+  const norm = normalizeOdds({ common: 44, rare: 30, epic: 16, legendary: 8, gold: 2 });
+  const total = Object.values(norm).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total - 1) < 0.0001);
+});
+
+test('case-exclusive fish cannot be bought in shop and free 5-fish rescue works when empty', () => {
+  assert.ok(CASE_ONLY_FISH_CATALOG.length >= 4);
+  assert.ok(SHOP_FISH_CATALOG.every((f) => !f.caseOnly));
+
+  const rich = { ...createInitialSaveState(), balance: 99999 };
+  const blocked = buyFish(rich, 'great_white');
+  assert.equal(blocked.ok, false);
+
+  const nonEmptyRescue = claimFreeStarterPack(rich);
+  assert.equal(nonEmptyRescue.ok, false);
+
+  const emptyTank = { ...createInitialSaveState(), fish: [] };
+  const rescued = claimFreeStarterPack(emptyTank);
+  assert.equal(rescued.ok, true);
+  if (rescued.ok) {
+    assert.equal(rescued.state.fish.length, 5);
+    assert.equal(rescued.state.balance, emptyTank.balance);
+  }
+});
+
+test('tank upgrades increase capacity and money wheel enforces 15 slices with 5 zeros and one 100x', () => {
+  assert.equal(WHEEL_SEGMENTS.length, 15);
+  assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 0).length, 5);
+  assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 100).length, 1);
+
+  const start = { ...createInitialSaveState(), balance: 5000 };
+  const up = upgradeTank(start);
+  assert.equal(up.ok, true);
+  if (up.ok) {
+    assert.equal(up.newLevel, 2);
+    assert.equal(up.maxFish, 20);
+    assert.equal(up.state.balance, 4150);
+  }
+
+  // Test hitting last slice (100x jackpot) via rng ~ 0.9999
+  const jackpot = spinMoneyWheel(start, 100, () => 0.9999);
+  assert.equal(jackpot.ok, true);
+  if (jackpot.ok) {
+    assert.equal(jackpot.multiplier, 100);
+    assert.equal(jackpot.winAmount, 10000);
+    assert.equal(jackpot.state.balance, 5000 - 100 + 10000);
+  }
+});
+
