@@ -166,14 +166,14 @@ uniform float uWingHalfX;`
   ${
     mode === 'lateral'
       ? `
-  float bodyFlex = pow(tailT, 1.65);
+  float bodyFlex = pow(max(tailT, 0.0001), 1.65);
   float wave = sin(uSwimPhase - tailT * 4.9) * uSwimAmp * (0.045 + 0.165 * bodyFlex);
   float turnCurve = uTurnBend * (tailT * tailT - 0.18) * halfZ * 0.34;
   transformed.x += wave * halfZ + turnCurve;
   transformed.z -= abs(wave) * 0.08;`
       : mode === 'vertical'
       ? `
-  float flukeFlex = pow(tailT, 1.75);
+  float flukeFlex = pow(max(tailT, 0.0001), 1.75);
   float flukeWave = sin(uSwimPhase - tailT * 4.4) * uSwimAmp * (0.025 + 0.17 * flukeFlex);
   transformed.y += flukeWave * halfZ;
   float turnCurve = uTurnBend * (tailT * tailT - 0.18) * halfZ * 0.24;
@@ -182,7 +182,7 @@ uniform float uWingHalfX;`
       ? `
   float halfX = max(0.05, uWingHalfX);
   float wingT = clamp(abs(transformed.x) / halfX, 0.0, 1.0);
-  float flap = sin(uSwimPhase - wingT * 1.95 - tailT * 1.35) * uSwimAmp * (0.28 * pow(wingT, 1.35));
+  float flap = sin(uSwimPhase - wingT * 1.95 - tailT * 1.35) * uSwimAmp * (0.28 * pow(max(wingT, 0.0001), 1.35));
   transformed.y += flap * halfX;
   transformed.x += uTurnBend * tailT * tailT * halfZ * 0.14;`
       : mode === 'jelly'
@@ -1183,7 +1183,7 @@ async function processThumbQueue() {
     } catch {
       // ignore failed thumbnail gracefully
     }
-    await new Promise((r) => window.setTimeout(r, isMobileDevice ? 28 : 10));
+    await new Promise((r) => window.setTimeout(r, isMobileDevice ? 85 : 18));
   }
   thumbQueueRunning = false;
 }

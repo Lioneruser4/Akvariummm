@@ -130,7 +130,19 @@ export type DecorKind =
   | 'modern_villa_lit'
   | 'temple_lit'
   | 'lantern_pagoda_lit'
-  | 'crystal_fountain_lit';
+  | 'crystal_fountain_lit'
+  | 'mint_pirate_ship'
+  | 'mint_treasure_chest'
+  | 'mint_amethyst_crystal'
+  | 'mint_alien_crystal'
+  | 'mint_quartz_crystal'
+  | 'mint_volcano'
+  | 'mint_coral_rock'
+  | 'mint_stone_arch'
+  | 'mint_temple_statue'
+  | 'mint_oil_lamp'
+  | 'mint_starfish'
+  | 'mint_abalone_shell';
 
 export interface DecorTransform {
   x: number;

@@ -880,8 +880,26 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
               if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
                 const sm = m as THREE.MeshStandardMaterial;
                 sm.flatShading = false;
-                sm.envMapIntensity = isMobileDevice ? 0.95 : 1.25;
-                if (sm.roughness > 0.85) sm.roughness = 0.72; // damp underwater finish
+                if (sm.map) sm.map.colorSpace = THREE.SRGBColorSpace;
+                sm.envMapIntensity = isMobileDevice ? 1.05 : 1.35;
+                if (sm.roughness > 0.85) sm.roughness = 0.68;
+                if (
+                  def.kind === 'mint_amethyst_crystal' ||
+                  def.kind === 'mint_alien_crystal' ||
+                  def.kind === 'mint_quartz_crystal' ||
+                  def.kind === 'mint_abalone_shell'
+                ) {
+                  sm.emissive.set(def.accentColor || '#a855f7');
+                  sm.emissiveIntensity = def.kind === 'mint_abalone_shell' ? 0.25 : 0.62;
+                  sm.roughness = 0.18;
+                  sm.metalness = 0.35;
+                } else if (def.kind === 'mint_volcano') {
+                  sm.emissive.set('#ea580c');
+                  sm.emissiveIntensity = 0.28;
+                } else if (def.kind === 'mint_oil_lamp') {
+                  sm.emissive.set('#fde047');
+                  sm.emissiveIntensity = 0.42;
+                }
                 sm.needsUpdate = true;
               }
             });
@@ -897,14 +915,28 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
         const targetH =
           def.kind === 'castle_lit'
             ? 8.5
+            : def.kind === 'mint_pirate_ship'
+            ? 7.2
             : def.kind === 'sail_ship'
             ? 6.4
-            : def.kind === 'streetlight_lit'
+            : def.kind === 'streetlight_lit' || def.kind === 'mint_temple_statue'
             ? 6.2
+            : def.kind === 'mint_stone_arch'
+            ? 5.8
+            : def.kind === 'mint_volcano'
+            ? 5.6
             : def.kind === 'house_plain'
             ? 5.0
-            : def.kind === 'viking_boat'
-            ? 3.8
+            : def.kind === 'mint_amethyst_crystal' || def.kind === 'mint_alien_crystal' || def.kind === 'mint_quartz_crystal'
+            ? 4.8
+            : def.kind === 'mint_coral_rock' || def.kind === 'mint_oil_lamp'
+            ? 4.2
+            : def.kind === 'viking_boat' || def.kind === 'mint_treasure_chest'
+            ? 3.6
+            : def.kind === 'mint_abalone_shell'
+            ? 2.8
+            : def.kind === 'mint_starfish'
+            ? 1.4
             : 2.2;
 
         const scaleFactor = targetH / Math.max(0.01, size.y);
@@ -916,16 +948,16 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
         );
         root.add(clone);
 
-        // Add warm underwater lights onto lit GLB props!
-        if (def.kind === 'streetlight_lit') {
+        // Add glowing underwater bulbs/halos onto lit GLB props!
+        if (def.kind === 'streetlight_lit' || def.kind === 'mint_oil_lamp') {
           const bulb = new THREE.Mesh(
-            new THREE.SphereGeometry(0.42, 12, 10),
+            new THREE.SphereGeometry(def.kind === 'mint_oil_lamp' ? 0.52 : 0.42, 12, 10),
             new THREE.MeshBasicMaterial({ color: '#fef9c3' })
           );
-          bulb.position.set(0.6, targetH - 0.5, 0);
+          bulb.position.set(def.kind === 'mint_oil_lamp' ? 0 : 0.6, def.kind === 'mint_oil_lamp' ? targetH * 0.55 : targetH - 0.5, 0);
           root.add(bulb);
           if (!isMobileDevice) {
-            const p = new THREE.PointLight('#fde047', 22, 14, 2);
+            const p = new THREE.PointLight('#fde047', 24, 16, 2);
             p.position.copy(bulb.position);
             root.add(p);
           }
@@ -941,6 +973,10 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
             p.position.copy(lantern.position);
             root.add(p);
           }
+        } else if (def.isLit && !isMobileDevice) {
+          const p = new THREE.PointLight(def.accentColor || '#38bdf8', 22, 15, 2);
+          p.position.set(0, targetH * 0.55, 0.8);
+          root.add(p);
         }
       })
       .catch(() => {

@@ -61,8 +61,13 @@ export default function App() {
   }, []);
 
   const [save, setSave] = useState<GameSaveData>(() => {
-    const raw = loadGameSync(initialProfile?.id);
-    const loaded = raw ? sanitizeSaveData(JSON.parse(raw), initialProfile) : createInitialSaveState(initialProfile);
+    let loaded: GameSaveData;
+    try {
+      const raw = loadGameSync(initialProfile?.id);
+      loaded = raw ? sanitizeSaveData(JSON.parse(raw), initialProfile) : createInitialSaveState(initialProfile);
+    } catch {
+      loaded = createInitialSaveState(initialProfile);
+    }
     // Catch up real elapsed hunger since last close!
     const deltaMs = Date.now() - loaded.lastTickAt;
     if (deltaMs > 5000) {

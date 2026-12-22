@@ -80,7 +80,7 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
       const clock = new THREE.Clock();
       const loader = new GLTFLoader();
       loader.load(
-        assetUrl('models/fish/dolphin.glb'),
+        assetUrl('models/fish/mint_bottlenose_dolphin.glb'),
         (gltf) => {
           if (disposed) return;
           const model = gltf.scene;
@@ -92,18 +92,17 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
                 if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
                   const sm = m as THREE.MeshStandardMaterial;
                   sm.flatShading = false;
-                  const n = (sm.name || '').toLowerCase();
-                  if (!n.includes('eye')) {
-                    sm.metalness = 0.68;
-                    sm.roughness = 0.14;
-                    sm.envMapIntensity = 2.0;
-                    if (n.includes('light') || n.includes('belly')) {
-                      sm.color.set('#e0faff');
-                    } else {
-                      sm.color.set('#38bdf8');
-                      sm.emissive.set('#0284c7');
-                      sm.emissiveIntensity = 0.28;
-                    }
+                  if (sm.map) {
+                    sm.map.colorSpace = THREE.SRGBColorSpace;
+                    sm.color.set('#e0faff');
+                    sm.metalness = 0.16;
+                    sm.roughness = 0.34;
+                    sm.envMapIntensity = 1.4;
+                  } else {
+                    sm.metalness = 0.48;
+                    sm.roughness = 0.2;
+                    sm.envMapIntensity = 1.8;
+                    sm.color.set('#38bdf8');
                   }
                   sm.needsUpdate = true;
                 }
@@ -116,7 +115,7 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
           box.getSize(size);
           box.getCenter(center);
           const maxDim = Math.max(0.01, size.x, size.y, size.z);
-          const s = 2.75 / maxDim;
+          const s = 2.85 / maxDim;
           model.scale.setScalar(s);
           model.position.set(-center.x * s, -center.y * s, -center.z * s);
           pivot.add(model);
@@ -147,10 +146,11 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
         elapsed += dt;
         if (mixer) mixer.update(dt * 1.15);
 
-        // Smooth graceful 3D swimming figure-8 turn
+        // Smooth graceful 3D swimming figure-8 turn + vertical dolphin arc
         pivot.rotation.y = Math.PI * 0.48 + Math.sin(elapsed * 1.15) * 0.36;
+        pivot.rotation.x = Math.cos(elapsed * 2.1) * 0.11;
         pivot.rotation.z = Math.sin(elapsed * 1.6) * 0.08;
-        pivot.position.y = Math.sin(elapsed * 2.1) * 0.14;
+        pivot.position.y = Math.sin(elapsed * 2.1) * 0.16;
         pivot.position.x = Math.cos(elapsed * 0.9) * 0.18;
 
         for (const b of bubbles) {
