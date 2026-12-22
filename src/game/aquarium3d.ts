@@ -535,7 +535,7 @@ export function createAquarium3D(
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.32;
   renderer.setPixelRatio(getTargetDpr());
   // Disable dynamic shadow map on mobile / software GL for smooth FPS!
   renderer.shadowMap.enabled = !isSoftwareGl && !isMobileDevice;
@@ -555,47 +555,48 @@ export function createAquarium3D(
   container.appendChild(overlayLayer);
 
   const scene = new THREE.Scene();
-  // Clean crisp dark-room backdrop behind the illuminated rectangular glass aquarium — ZERO fog, ZERO haze!
-  scene.background = new THREE.Color('#041320');
+  // Lush deep-ocean surround behind the sunlit crystal aquarium — crisp clarity, ZERO fog!
+  scene.background = new THREE.Color('#051c2c');
   scene.fog = null;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  // Sharp backlit sapphire aquarium background texture
+  // Vibrant sunlit turquoise-to-sapphire tropical aquarium backdrop
   const createTankBackTex = (): THREE.CanvasTexture => {
     const c = document.createElement('canvas');
     c.width = 768;
     c.height = 512;
     const ctx = c.getContext('2d')!;
     const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#13a8d8');
-    g.addColorStop(0.22, '#0a7fb1');
-    g.addColorStop(0.62, '#054f7e');
-    g.addColorStop(1, '#032946');
+    g.addColorStop(0, '#36d9f4');
+    g.addColorStop(0.18, '#16aedb');
+    g.addColorStop(0.55, '#0b6ea5');
+    g.addColorStop(1, '#063d66');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 768, 512);
-    // Crisp top dual LED reflection band
-    const led = ctx.createRadialGradient(384, 10, 12, 384, 30, 440);
-    led.addColorStop(0, 'rgba(220, 252, 255, 0.56)');
-    led.addColorStop(0.42, 'rgba(56, 189, 248, 0.22)');
+    // Warm sunlit top canopy shimmer
+    const led = ctx.createRadialGradient(384, 8, 16, 384, 34, 480);
+    led.addColorStop(0, 'rgba(240, 255, 255, 0.78)');
+    led.addColorStop(0.38, 'rgba(125, 232, 255, 0.34)');
     led.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = led;
-    ctx.fillRect(0, 0, 768, 360);
-    // Subtle crisp underwater LED light beams from canopy
+    ctx.fillRect(0, 0, 768, 390);
+    // Diagonal golden-aqua sun shafts streaming through the water
     ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const bx = 90 + i * 118;
-      const beam = ctx.createLinearGradient(bx, 0, bx + 40, 460);
-      beam.addColorStop(0, 'rgba(186, 246, 255, 0.16)');
-      beam.addColorStop(1, 'rgba(186, 246, 255, 0)');
+    for (let i = 0; i < 7; i++) {
+      const bx = 65 + i * 108;
+      const beam = ctx.createLinearGradient(bx, 0, bx + 58, 490);
+      beam.addColorStop(0, 'rgba(235, 255, 245, 0.28)');
+      beam.addColorStop(0.5, 'rgba(145, 242, 255, 0.12)');
+      beam.addColorStop(1, 'rgba(125, 228, 255, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(bx - 16, 0);
-      ctx.lineTo(bx + 22, 0);
-      ctx.lineTo(bx + 85, 480);
-      ctx.lineTo(bx - 42, 480);
+      ctx.moveTo(bx - 18, 0);
+      ctx.lineTo(bx + 26, 0);
+      ctx.lineTo(bx + 108, 512);
+      ctx.lineTo(bx - 42, 512);
       ctx.closePath();
       ctx.fill();
     }
@@ -732,7 +733,7 @@ export function createAquarium3D(
       new THREE.MeshBasicMaterial({
         map: causticsTex,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.42,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         polygonOffset: true,
@@ -748,7 +749,7 @@ export function createAquarium3D(
         map: causticsTex2,
         color: '#fef08a',
         transparent: true,
-        opacity: 0.12,
+        opacity: 0.24,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         polygonOffset: true,
@@ -847,37 +848,37 @@ export function createAquarium3D(
   };
   controls.update();
 
-  // Razor-sharp aquarium LED studio lighting (makes fish colors POP clearly!)
-  scene.add(new THREE.HemisphereLight('#d8f9ff', '#0e3c55', 1.55));
-  const sunKey = new THREE.DirectionalLight('#fff8eb', 2.65);
-  sunKey.position.set(6, 28, 16);
+  // Lush warm-sunlit tropical reef lighting (makes corals, lit houses & reflective fish sparkle!)
+  scene.add(new THREE.HemisphereLight('#e6fbff', '#165a75', 1.95));
+  const sunKey = new THREE.DirectionalLight('#fff7df', 3.1);
+  sunKey.position.set(8, 28, 16);
   scene.add(sunKey);
-  const frontFill = new THREE.DirectionalLight('#e0f2fe', 1.35);
-  frontFill.position.set(-10, 10, 28);
+  const frontFill = new THREE.DirectionalLight('#d8f3ff', 1.65);
+  frontFill.position.set(-10, 12, 28);
   scene.add(frontFill);
-  const reefRim = new THREE.DirectionalLight('#38bdf8', 0.9);
-  reefRim.position.set(0, 14, -14);
+  const reefRim = new THREE.DirectionalLight('#67e8f9', 1.25);
+  reefRim.position.set(0, 16, -14);
   scene.add(reefRim);
 
-  // Crisp subtle vertical aquarium light beams strictly inside the glass
+  // Shimmering sunlit diagonal god-rays strictly inside the glass tank
   const rayTex = createRayTexture();
   const rayPlanes: THREE.Mesh[] = [];
-  const RAY_COUNT = isMobileDevice ? 3 : 5;
+  const RAY_COUNT = isMobileDevice ? 4 : 6;
   for (let i = 0; i < RAY_COUNT; i++) {
     const rMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, BOUNDS.maxY + 0.2),
+      new THREE.PlaneGeometry(6.2, BOUNDS.maxY + 0.4),
       new THREE.MeshBasicMaterial({
         map: rayTex,
-        color: '#e0faff',
+        color: i % 2 === 0 ? '#f0feff' : '#fef9c3',
         transparent: true,
-        opacity: 0.11,
+        opacity: 0.19,
         depthWrite: false,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
       })
     );
-    rMesh.position.set(-11 + (i * 22) / Math.max(1, RAY_COUNT - 1), BOUNDS.maxY * 0.55, -5.0 + (i % 2) * 1.6);
-    rMesh.rotation.z = -0.1 + (i % 2) * 0.04;
+    rMesh.position.set(-12 + (i * 24) / Math.max(1, RAY_COUNT - 1), BOUNDS.maxY * 0.55, -4.8 + (i % 2) * 1.8);
+    rMesh.rotation.z = -0.14 + (i % 2) * 0.05;
     scene.add(rMesh);
     rayPlanes.push(rMesh);
   }

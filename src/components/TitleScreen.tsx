@@ -75,7 +75,7 @@ export function TitleScreen({ profile, needsLogin, lang, onSetLang, onLogin, onS
           viewBox="0 0 460 128"
           className="w-[260px] sm:w-[360px] md:w-[420px] h-auto"
           role="img"
-          aria-label="Derin Resif 3D Akvaryum"
+          aria-label="Fish World — BTbots"
         >
           <g transform="translate(8, 12)">
             <path d="M22 22 L4 10 L10 22 L4 34 Z" fill="#f5b727" />
@@ -96,18 +96,18 @@ export function TitleScreen({ profile, needsLogin, lang, onSetLang, onLogin, onS
             letterSpacing="-1.5"
             style={{ paintOrder: 'stroke fill', stroke: 'rgba(3, 18, 30, 0.78)', strokeWidth: '6px' }}
           >
-            Derin Resif
+            Fish World
           </text>
           <text
             x="8"
             y="120"
-            fill="#9ae4ff"
+            fill="#fde047"
             fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-            fontWeight="600"
-            fontSize="16"
-            letterSpacing="3.5"
+            fontWeight="700"
+            fontSize="15"
+            letterSpacing="3.8"
           >
-            {t.tagline}
+            BTbots · {t.tagline}
           </text>
         </svg>
 
@@ -165,9 +165,6 @@ export function TitleScreen({ profile, needsLogin, lang, onSetLang, onLogin, onS
               >
                 <User className="w-3.5 h-3.5 text-[#38bdf8]" />
                 <span>{profile.name}</span>
-                {profile.source === 'telegram' && (
-                  <span className="text-[#38bdf8]">· Telegram</span>
-                )}
               </div>
             )}
           </div>

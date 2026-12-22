@@ -68,7 +68,9 @@ export interface FishSpecies {
     | 'ruby_betta'
     | 'regal_butterfly'
     | 'blue_marlin'
-    | 'blacktip_shark';
+    | 'blacktip_shark'
+    | 'chrome_mirror'
+    | 'iridescent_pearl';
   modelForwardYaw?: number;
   description: string;
 }
@@ -104,7 +106,11 @@ export type DecorKind =
   | 'volcano_lit'
   | 'bubble_wall_lit'
   | 'ferrari_black'
-  | 'ferrari_gold';
+  | 'ferrari_gold'
+  | 'modern_villa_lit'
+  | 'temple_lit'
+  | 'lantern_pagoda_lit'
+  | 'crystal_fountain_lit';
 
 export interface DecorTransform {
   x: number;
@@ -235,5 +241,8 @@ export interface GameSaveData {
   bestDropValue: number;
   muted: boolean;
   lastWheelMultiplier?: number | null;
+  lastWheelSpinAt?: number;
+  wheelFreeSpins?: number;
+  wheelFreeSpinBet?: number;
   qualityMode?: 'auto' | 'low' | 'high';
 }

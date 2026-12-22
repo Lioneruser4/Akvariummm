@@ -10,18 +10,30 @@ export interface WheelSpinTicket {
   multiplier: number;
   winAmount: number;
   bet: number;
+  bonusSpins?: number;
+  usedFreeSpin?: boolean;
 }
 
 interface MoneyWheelModalProps {
   balance: number;
   lang: LangCode;
+  cooldownLeftMs: number;
+  freeSpins: number;
+  freeSpinBet: number;
   onRequestSpin: (bet: number) => WheelSpinTicket | null;
   onRevealWin: (ticket: WheelSpinTicket) => void;
   onClose: () => void;
 }
 
-const SLICE_COUNT = WHEEL_SEGMENTS.length; // 15
-const SLICE_DEG = 360 / SLICE_COUNT; // 24°
+function formatCooldown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
+const SLICE_COUNT = WHEEL_SEGMENTS.length; // 16
+const SLICE_DEG = 360 / SLICE_COUNT; // 22.5°
 const BET_PRESETS = [50, 100, 300, 500, 1000, 5000, 10000, 25000, 50000, 100000, 500000];
 
 function formatPresetLabel(amt: number): string {
@@ -47,6 +59,9 @@ function describeSlicePath(cx: number, cy: number, r: number, startAngle: number
 export function MoneyWheelModal({
   balance,
   lang,
+  cooldownLeftMs,
+  freeSpins,
+  freeSpinBet,
   onRequestSpin,
   onRevealWin,
   onClose,
@@ -66,7 +81,9 @@ export function MoneyWheelModal({
     return () => cancelAnimationFrame(rafRef.current);
   }, []);
 
-  const safeBet = Math.max(0, Math.min(Math.round(bet), balance));
+  const hasFreeSpin = freeSpins > 0;
+  const onCooldown = !hasFreeSpin && cooldownLeftMs > 0;
+  const safeBet = hasFreeSpin ? Math.max(10, freeSpinBet) : Math.max(0, Math.min(Math.round(bet), balance));
 
   const slices = useMemo(() => {
     const cx = 160;
@@ -97,7 +114,7 @@ export function MoneyWheelModal({
   }, []);
 
   const handleSpin = () => {
-    if (spinning || safeBet <= 0) return;
+    if (spinning || onCooldown || (!hasFreeSpin && safeBet <= 0)) return;
     const ticket = onRequestSpin(safeBet);
     if (!ticket) return;
 
@@ -141,7 +158,9 @@ export function MoneyWheelModal({
         onRevealWin(ticket);
         soundEngine.playWheelStop();
         window.setTimeout(() => {
-          if (ticket.multiplier >= 50) {
+          if ((ticket.bonusSpins ?? 0) > 0) {
+            soundEngine.playBigWin();
+          } else if (ticket.multiplier >= 50) {
             soundEngine.playJackpot();
           } else if (ticket.multiplier >= 5) {
             soundEngine.playBigWin();
@@ -345,7 +364,7 @@ export function MoneyWheelModal({
                     <button
                       key={amt}
                       type="button"
-                      disabled={spinning || !affordable}
+                      disabled={spinning || hasFreeSpin || onCooldown || !affordable}
                       onClick={() => {
                         soundEngine.playTap();
                         setBet(amt);
@@ -366,7 +385,7 @@ export function MoneyWheelModal({
                 })}
                 <button
                   type="button"
-                  disabled={spinning || balance <= 0}
+                  disabled={spinning || hasFreeSpin || onCooldown || balance <= 0}
                   onClick={() => {
                     soundEngine.playTap();
                     setBet(balance);
@@ -397,6 +416,16 @@ export function MoneyWheelModal({
               <span className="text-[#fde047] font-extrabold whitespace-nowrap">100x★ = {formatCoins(safeBet * 100)}</span>
             </div>
 
+            {/* Free Spin Banner when 5SPIN is active */}
+            {hasFreeSpin && (
+              <div
+                className="rounded-2xl px-3.5 py-2.5 border border-emerald-400/60 text-center text-xs sm:text-sm font-extrabold text-emerald-200"
+                style={{ background: 'linear-gradient(90deg, rgba(6,78,59,0.75) 0%, rgba(16,185,129,0.3) 100%)' }}
+              >
+                5SPIN AKTİF: {freeSpins} ücretsiz dönüş · Bahis {formatCoins(freeSpinBet)}
+              </div>
+            )}
+
             {/* Spin Action */}
             <button
               type="button"
@@ -405,15 +434,30 @@ export function MoneyWheelModal({
                 soundEngine.playTap();
                 handleSpin();
               }}
-              disabled={spinning || safeBet <= 0}
+              disabled={spinning || onCooldown || (!hasFreeSpin && safeBet <= 0)}
               className="w-full min-h-[54px] py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg text-[#041824] border border-[#fef08a]/80 active:scale-[0.98] disabled:opacity-45 transition-all cursor-pointer inline-flex items-center justify-center gap-2"
               style={{
-                background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
-                boxShadow: '0 10px 26px rgba(245,183,39,0.34), inset 0 1px 0 rgba(255,255,255,0.55)',
+                background: hasFreeSpin
+                  ? 'linear-gradient(180deg, #4ade80 0%, #059669 100%)'
+                  : onCooldown
+                  ? 'linear-gradient(180deg, #334155 0%, #1e293b 100%)'
+                  : 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+                color: onCooldown ? '#cbd5e1' : '#041824',
+                boxShadow: hasFreeSpin
+                  ? '0 10px 26px rgba(16,185,129,0.38)'
+                  : onCooldown
+                  ? 'none'
+                  : '0 10px 26px rgba(245,183,39,0.34), inset 0 1px 0 rgba(255,255,255,0.55)',
               }}
             >
               <Sparkles className="w-5 h-5" />
-              {spinning ? t.wheelSpinning : `${t.wheelSpin} · ${formatCoins(safeBet)}`}
+              {spinning
+                ? t.wheelSpinning
+                : hasFreeSpin
+                ? `ÜCRETSİZ DÖNDÜR (${freeSpins})`
+                : onCooldown
+                ? `Bekle · ${formatCooldown(cooldownLeftMs)}`
+                : `${t.wheelSpin} · ${formatCoins(safeBet)}`}
             </button>
 
             {/* Result Banner */}
@@ -452,7 +496,9 @@ export function MoneyWheelModal({
                         : '#fca5a5',
                   }}
                 >
-                  {lastResult.multiplier > 0
+                  {(lastResult.bonusSpins ?? 0) > 0
+                    ? `5SPIN★! ${lastResult.bonusSpins} ücretsiz dönüş kazandın (${formatCoins(lastResult.bet)})!`
+                    : lastResult.multiplier > 0
                     ? `${lastResult.multiplier}x · ${t.wheelWin} ${formatCoins(lastResult.winAmount)}`
                     : t.wheelLose}
                 </div>

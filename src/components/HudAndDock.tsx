@@ -355,6 +355,22 @@ export function HudAndDock({
             dockHidden ? 'zoom-controls-dock-hidden' : 'zoom-controls-dock'
           }`}
         >
+          {save.activeDecorIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onMoveDecor(save.activeDecorIds[0])}
+              data-testid="quick-move-decor-btn"
+              aria-label={t.moveDecor}
+              title={t.moveDecor}
+              className="w-11 h-11 rounded-2xl flex items-center justify-center border-2 border-[#38bdf8]/60 text-[#7dd3fc] active:scale-[0.94] transition-all cursor-pointer"
+              style={{
+                background: 'linear-gradient(180deg, rgba(12, 52, 82, 0.95) 0%, rgba(5, 26, 44, 0.95) 100%)',
+                boxShadow: '0 6px 16px rgba(0,0,0,0.38)',
+              }}
+            >
+              <Move className="w-[18px] h-[18px]" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleFeedMode}

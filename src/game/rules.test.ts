@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CASE_ONLY_FISH_CATALOG, SHOP_FISH_CATALOG, WHEEL_SEGMENTS, getSpeciesById } from './catalog';
+import {
+  CASE_CATALOG,
+  CASE_ONLY_FISH_CATALOG,
+  SHOP_FISH_CATALOG,
+  WHEEL_SEGMENTS,
+  getCaseById,
+  getSpeciesById,
+} from './catalog';
 import {
   applyRealTimeElapsed,
   applySharkAttack,
@@ -15,6 +22,7 @@ import {
   EGG_INTERVAL_MS,
   feedFishWithFood,
   getFishSellValue,
+  getWheelCooldownLeftMs,
   normalizeOdds,
   pickSharkTarget,
   ROULETTE_WINNER_INDEX,
@@ -22,6 +30,7 @@ import {
   spinMoneyWheel,
   toggleDecor,
   upgradeTank,
+  WHEEL_COOLDOWN_MS,
 } from './rules';
 
 test('starter tank begins with exactly 5 peaceful fish and realistic balance', () => {
@@ -161,11 +170,16 @@ test('case-exclusive fish cannot be bought in shop and free 5-fish rescue works 
   }
 });
 
-test('tank upgrades increase capacity and money wheel enforces 16 slices with 3 zeros and one 100x', () => {
+test('tank upgrades increase capacity and money wheel enforces 16 slices, 1h cooldown, 5SPIN, and non-consecutive zeros', () => {
   assert.equal(WHEEL_SEGMENTS.length, 16);
-  assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 0).length, 3);
+  assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 0 && !w.bonusSpins).length, 3);
+  assert.equal(WHEEL_SEGMENTS.filter((w) => w.bonusSpins === 5).length, 1);
   assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 100).length, 1);
 
+  const weightSum = WHEEL_SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
+  assert.ok(Math.abs(weightSum - 100) < 0.001, `wheel weight sum ${weightSum}`);
+
+  const baseNow = 1_700_000_000_000;
   const start = { ...createInitialSaveState(), balance: 5000 };
   const up = upgradeTank(start);
   assert.equal(up.ok, true);
@@ -176,25 +190,53 @@ test('tank upgrades increase capacity and money wheel enforces 16 slices with 3 
   }
 
   // Test hitting last slice (1000x jackpot) via rng ~ 0.9999
-  const jackpot = spinMoneyWheel(start, 100, () => 0.9999);
+  const jackpot = spinMoneyWheel(start, 100, () => 0.9999, baseNow);
   assert.equal(jackpot.ok, true);
   if (jackpot.ok) {
     assert.equal(jackpot.multiplier, 1000);
     assert.equal(jackpot.winAmount, 100000);
     assert.equal(jackpot.state.balance, 5000 - 100 + 100000);
+    // Cooldown must block immediate second spin
+    assert.ok(getWheelCooldownLeftMs(jackpot.state, baseNow + 10_000) > 0);
+    assert.equal(spinMoneyWheel(jackpot.state, 100, () => 0.5, baseNow + 10_000).ok, false);
+    // After 1 hour -> allowed again
+    assert.equal(getWheelCooldownLeftMs(jackpot.state, baseNow + WHEEL_COOLDOWN_MS), 0);
   }
 
-  // Test anti-streak: rolling 0.0 twice MUST NOT yield 0x consecutively
-  const firstZero = spinMoneyWheel(start, 100, () => 0);
+  // Test anti-streak: rolling 0.0 twice MUST NOT yield 0x consecutively (after cooldown passes)
+  const firstZero = spinMoneyWheel(start, 100, () => 0, baseNow);
   assert.equal(firstZero.ok, true);
   if (firstZero.ok) {
     assert.equal(firstZero.multiplier, 0);
     assert.equal(firstZero.state.lastWheelMultiplier, 0);
-    const secondSpin = spinMoneyWheel(firstZero.state, 100, () => 0);
+    const secondSpin = spinMoneyWheel(firstZero.state, 100, () => 0, baseNow + WHEEL_COOLDOWN_MS + 10);
     assert.equal(secondSpin.ok, true);
     if (secondSpin.ok) {
-      assert.notEqual(secondSpin.multiplier, 0);
+      assert.ok(secondSpin.multiplier > 0 || secondSpin.bonusSpins > 0);
     }
+  }
+
+  // Test 5SPIN free spins bypass cooldown and do NOT deduct balance
+  const withFree = { ...start, lastWheelSpinAt: baseNow, wheelFreeSpins: 5, wheelFreeSpinBet: 300 };
+  assert.equal(getWheelCooldownLeftMs(withFree, baseNow + 5000), 0);
+  const freeSpin = spinMoneyWheel(withFree, 50, () => 0.9999, baseNow + 5000);
+  assert.equal(freeSpin.ok, true);
+  if (freeSpin.ok) {
+    assert.equal(freeSpin.usedFreeSpin, true);
+    assert.equal(freeSpin.effectiveBet, 300);
+    assert.equal(freeSpin.state.wheelFreeSpins, 4);
+    assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
+  }
+
+  // Case 2x pricing and 10k yellow case
+  assert.equal(getCaseById('starter_case').price, 640);
+  assert.equal(getCaseById('predator_case').price, 2000);
+  assert.equal(getCaseById('golden_case').price, 10000);
+  assert.equal(getCaseById('apex_case').price, 10000);
+  assert.equal(getCaseById('food_case_basic').price, 320);
+  assert.equal(getCaseById('food_case_royal').price, 760);
+  for (const c of CASE_CATALOG) {
+    assert.ok(c.dropPool.length > 0, `case ${c.id} has empty dropPool`);
   }
 });
 

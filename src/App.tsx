@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, RotateCcw, RotateCw, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, RotateCcw, RotateCw } from 'lucide-react';
 import { CaseOpeningModal } from './components/CaseOpeningModal';
 import { HudAndDock } from './components/HudAndDock';
+import { LoadingScreen } from './components/LoadingScreen';
 import { MoneyWheelModal, WheelSpinTicket } from './components/MoneyWheelModal';
 import { TitleScreen } from './components/TitleScreen';
 import { Aquarium3DController, createAquarium3D } from './game/aquarium3d';
@@ -23,6 +24,7 @@ import {
   discardCarcass,
   feedFishWithFood,
   getFishSellValue,
+  getWheelCooldownLeftMs,
   hatchEgg,
   sanitizeSaveData,
   sellAllEggs,
@@ -34,7 +36,6 @@ import {
 } from './game/rules';
 import {
   createLocalProfile,
-  exportSaveToJson,
   loadBestStoredSave,
   loadGameSync,
   loadLocalProfileSync,
@@ -85,8 +86,11 @@ export default function App() {
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const [activeCase, setActiveCase] = useState<CaseOpeningResult | null>(null);
   const [wheelOpen, setWheelOpen] = useState(false);
+  const [wheelNowMs, setWheelNowMs] = useState(() => Date.now());
+  const [showLoading, setShowLoading] = useState(true);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [showRotateHint, setShowRotateHint] = useState(false);
 
   const lang: LangCode = useMemo(
     () => save.language ?? detectLanguage(getTelegramLanguageCode()),
@@ -96,7 +100,6 @@ export default function App() {
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<Aquarium3DController | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const saveRef = useRef<GameSaveData>(save);
   const screenRef = useRef<GameScreenState>(screenState);
   const feedModeRef = useRef<boolean>(feedMode);
@@ -141,7 +144,7 @@ export default function App() {
     };
   }, []);
 
-  // Soft portrait warning only on narrow mobile phones
+  // Soft portrait warning only on narrow mobile phones — auto-hides after 5 seconds!
   useEffect(() => {
     const check = () => {
       setIsPortraitMobile(window.innerWidth < 600 && window.innerHeight > window.innerWidth * 1.15);
@@ -150,6 +153,23 @@ export default function App() {
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
+
+  useEffect(() => {
+    if (!isPortraitMobile) {
+      setShowRotateHint(false);
+      return;
+    }
+    setShowRotateHint(true);
+    const timer = window.setTimeout(() => setShowRotateHint(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [isPortraitMobile]);
+
+  useEffect(() => {
+    if (!wheelOpen) return;
+    setWheelNowMs(Date.now());
+    const id = window.setInterval(() => setWheelNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [wheelOpen]);
 
   // Permanent sync on every save state change
   useEffect(() => {
@@ -590,22 +610,29 @@ export default function App() {
 
   const handleWheelRequestSpin = useCallback(
     (bet: number): WheelSpinTicket | null => {
-      const res = spinMoneyWheel(saveRef.current, bet);
+      const now = Date.now();
+      const res = spinMoneyWheel(saveRef.current, bet, Math.random, now);
       if (!res.ok) {
         showToast(res.error);
         return null;
       }
-      // Deduct bet immediately so balance cannot double-spend during animation & store last spin for anti-streak
+      // Deduct bet immediately (unless free spin), persist cooldown/free spins & anti-streak state
       setSave((prev) => ({
         ...prev,
-        balance: Math.max(0, prev.balance - bet),
-        lastWheelMultiplier: res.multiplier,
+        balance: res.usedFreeSpin ? prev.balance : Math.max(0, prev.balance - res.effectiveBet),
+        lastWheelMultiplier: res.bonusSpins > 0 ? null : res.multiplier,
+        lastWheelSpinAt: res.state.lastWheelSpinAt,
+        wheelFreeSpins: res.state.wheelFreeSpins,
+        wheelFreeSpinBet: res.state.wheelFreeSpinBet,
       }));
+      setWheelNowMs(now);
       return {
         segmentIndex: res.segmentIndex,
         multiplier: res.multiplier,
         winAmount: res.winAmount,
-        bet,
+        bet: res.effectiveBet,
+        bonusSpins: res.bonusSpins,
+        usedFreeSpin: res.usedFreeSpin,
       };
     },
     [showToast]
@@ -616,34 +643,10 @@ export default function App() {
     setSave((prev) => ({ ...prev, balance: prev.balance + ticket.winAmount }));
   }, []);
 
-  const handleExportBackup = () => {
-    const json = exportSaveToJson(saveRef.current);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `derin-resif-yedek-${saveRef.current.profile?.name ?? 'oyuncu'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Yedek dosyası indirildi!');
-  };
-
-  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = sanitizeSaveData(JSON.parse(String(reader.result)), saveRef.current.profile);
-        setSave(parsed);
-        showToast('Yedek başarıyla geri yüklendi!');
-      } catch {
-        showToast('Geçersiz yedek dosyası.');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
+  const wheelCooldownLeftMs = useMemo(
+    () => getWheelCooldownLeftMs(save, wheelNowMs),
+    [save, wheelNowMs]
+  );
 
   const selectedFish = useMemo(
     () => save.fish.find((f) => f.uid === selectedFishUid) ?? null,
@@ -663,7 +666,9 @@ export default function App() {
         className="fixed inset-0 w-full h-full"
       />
 
-      {isPortraitMobile && (
+      {showLoading && <LoadingScreen durationMs={3000} onDone={() => setShowLoading(false)} />}
+
+      {!showLoading && showRotateHint && (
         <div
           className="fixed left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full text-[11px] font-bold text-[#fde047] border border-[#f5b727]/50 flex items-center gap-1.5 pointer-events-none whitespace-nowrap"
           style={{
@@ -826,6 +831,9 @@ export default function App() {
         <MoneyWheelModal
           balance={save.balance}
           lang={lang}
+          cooldownLeftMs={wheelCooldownLeftMs}
+          freeSpins={save.wheelFreeSpins ?? 0}
+          freeSpinBet={save.wheelFreeSpinBet ?? 100}
           onRequestSpin={handleWheelRequestSpin}
           onRevealWin={handleWheelRevealWin}
           onClose={() => setWheelOpen(false)}
@@ -951,32 +959,6 @@ export default function App() {
                   <div className="text-[11px] text-emerald-200/85">{t.cleanedStat}</div>
                   <div className="font-mono-num font-extrabold text-lg text-[#4ade80] mt-0.5">{save.totalCarcassesCleaned}</div>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleExportBackup}
-                  className="min-h-[42px] py-2.5 rounded-xl text-xs font-bold text-sky-100 bg-white/8 hover:bg-white/16 border border-sky-200/18 inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-all"
-                >
-                  <Download className="w-4 h-4 text-[#38bdf8]" />
-                  {t.backupDownload}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[42px] py-2.5 rounded-xl text-xs font-bold text-sky-100 bg-white/8 hover:bg-white/16 border border-sky-200/18 inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-all"
-                >
-                  <Upload className="w-4 h-4 text-[#38bdf8]" />
-                  {t.backupUpload}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json"
-                  className="hidden"
-                  onChange={handleImportBackup}
-                />
               </div>
 
               <div className="flex flex-col gap-2 pt-1">

@@ -845,6 +845,25 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
     root.add(inst.group);
     return { group: root, update: inst.update };
   }
+  if (def.kind === 'modern_villa_lit') {
+    root.add(createModernVillaLit());
+    return { group: root };
+  }
+  if (def.kind === 'temple_lit') {
+    const inst = createTempleLit();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
+  if (def.kind === 'lantern_pagoda_lit') {
+    const inst = createLanternPagodaLit();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
+  if (def.kind === 'crystal_fountain_lit') {
+    const inst = createCrystalFountainLit();
+    root.add(inst.group);
+    return { group: root, update: inst.update };
+  }
 
   // GLB-backed real CC0 props (house, castle bell tower, ships, boat, streetlight)
   if (def.modelFile) {
@@ -930,7 +949,21 @@ export function buildDecorInstance(def: DecorDefinition): DecorInstance {
   }
 
   // Add subtle additive glow pool for existing lit props (car_lit, house_lit, streetlight_lit, castle_lit)
-  if (def.isLit && !['chest_lit', 'lighthouse_lit', 'led_arch_lit', 'pearl_lamp_lit', 'volcano_lit', 'bubble_wall_lit'].includes(def.kind)) {
+  if (
+    def.isLit &&
+    ![
+      'chest_lit',
+      'lighthouse_lit',
+      'led_arch_lit',
+      'pearl_lamp_lit',
+      'volcano_lit',
+      'bubble_wall_lit',
+      'modern_villa_lit',
+      'temple_lit',
+      'lantern_pagoda_lit',
+      'crystal_fountain_lit',
+    ].includes(def.kind)
+  ) {
     root.add(createFloorGlowDisc(def.accentColor || '#fde047', def.kind === 'castle_lit' ? 4.2 : 3.0, 0.32));
   }
 
@@ -1261,6 +1294,369 @@ function createBubbleWall(): { group: THREE.Group; update: (elapsed: number) => 
   };
 }
 
+function getMarbleTex(): THREE.CanvasTexture {
+  return getDecorTex('white_marble', (ctx, w, h) => {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 16; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(148,163,184,0.28)' : 'rgba(100,116,139,0.18)';
+      ctx.lineWidth = 1.2 + Math.random() * 2.2;
+      ctx.beginPath();
+      let x = Math.random() * w;
+      let y = 0;
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 8; s++) {
+        x += (Math.random() - 0.5) * 44;
+        y += h / 8;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+}
+
+function createModernVillaLit(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(4.0, 0.48));
+  g.add(createFloorGlowDisc('#38bdf8', 4.2, 0.38));
+
+  const whiteWall = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45, metalness: 0.08 });
+  const slateMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.42, metalness: 0.42 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: getWoodPlankTex(), roughness: 0.7 });
+  const glowWarm = new THREE.MeshStandardMaterial({
+    color: '#fef9c3',
+    emissive: '#fbbf24',
+    emissiveIntensity: 2.0,
+    roughness: 0.12,
+  });
+  const poolMat = new THREE.MeshStandardMaterial({
+    color: '#7dd3fc',
+    emissive: '#06b6d4',
+    emissiveIntensity: 1.5,
+    roughness: 0.08,
+    metalness: 0.3,
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: '#bae6fd',
+    roughness: 0.05,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.48,
+    clearcoat: 1.0,
+  });
+
+  // Elevated travertine deck + glowing turquoise infinity pool
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.48, 4.4), slateMat);
+  deck.position.y = 0.24;
+  g.add(deck);
+  const pool = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.8), poolMat);
+  pool.position.set(1.75, 0.49, 1.15);
+  g.add(pool);
+
+  // Ground floor warm-lit glass pavilion
+  const groundBack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.0, 2.1), whiteWall);
+  groundBack.position.set(-1.1, 1.48, -0.5);
+  g.add(groundBack);
+  const warmCore1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.65, 0.3), glowWarm);
+  warmCore1.position.set(-1.1, 1.42, 0.48);
+  g.add(warmCore1);
+  const glass1 = new THREE.Mesh(new THREE.BoxGeometry(3.7, 1.75, 0.08), glassMat);
+  glass1.position.set(-1.1, 1.42, 0.68);
+  g.add(glass1);
+
+  // Cantilevered upper luxury volume + warm LED soffit strip
+  const upperBox = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.9, 2.55), whiteWall);
+  upperBox.position.set(0.25, 3.35, -0.15);
+  g.add(upperBox);
+  const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 2.95), slateMat);
+  roofTrim.position.set(0.25, 4.38, -0.15);
+  g.add(roofTrim);
+  const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.08, 0.16), glowWarm);
+  ledStrip.position.set(0.25, 2.4, 1.05);
+  g.add(ledStrip);
+  const woodPanel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.12), woodMat);
+  woodPanel.position.set(2.15, 3.32, 1.15);
+  g.add(woodPanel);
+
+  // Panoramic upper lit window
+  const upperGlow = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.28, 0.12), glowWarm);
+  upperGlow.position.set(-0.65, 3.34, 1.12);
+  g.add(upperGlow);
+  const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(3.75, 1.38, 0.08), glassMat);
+  upperGlass.position.set(-0.65, 3.34, 1.2);
+  g.add(upperGlass);
+
+  // Steel support pillar over pool
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.0, 10), slateMat);
+  pillar.position.set(2.6, 1.48, 0.95);
+  g.add(pillar);
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#fbbf24', 24, 16, 2);
+    p.position.set(-0.5, 2.8, 2.2);
+    g.add(p);
+  }
+  return g;
+}
+
+function createTempleLit(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(4.4, 0.5));
+  g.add(createFloorGlowDisc('#fde047', 4.4, 0.34));
+
+  const marble = new THREE.MeshStandardMaterial({ map: getMarbleTex(), roughness: 0.42, metalness: 0.12 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.9, roughness: 0.2 });
+  const aquaCore = new THREE.MeshStandardMaterial({
+    color: '#a5f3fc',
+    emissive: '#06b6d4',
+    emissiveIntensity: 1.9,
+    roughness: 0.12,
+  });
+  const fireMat = new THREE.MeshStandardMaterial({
+    color: '#fef08a',
+    emissive: '#f97316',
+    emissiveIntensity: 2.2,
+    roughness: 0.16,
+  });
+
+  // 3-stepped marble stylobate podium
+  const step1 = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.34, 4.4), marble);
+  step1.position.y = 0.17;
+  const step2 = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.34, 3.85), marble);
+  step2.position.y = 0.51;
+  const step3 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.34, 3.3), marble);
+  step3.position.y = 0.85;
+  g.add(step1, step2, step3);
+
+  // 8 fluted classical columns
+  const colGeo = new THREE.CylinderGeometry(0.24, 0.28, 3.55, 14);
+  const capGeo = new THREE.BoxGeometry(0.68, 0.22, 0.68);
+  for (const x of [-2.2, -0.75, 0.75, 2.2]) {
+    for (const z of [-1.15, 1.15]) {
+      const col = new THREE.Mesh(colGeo, marble);
+      col.position.set(x, 2.8, z);
+      g.add(col);
+      const cap = new THREE.Mesh(capGeo, gold);
+      cap.position.set(x, 4.62, z);
+      g.add(cap);
+    }
+  }
+
+  // Entablature beam & triangular pediment roof
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.48, 3.5), marble);
+  beam.position.y = 4.95;
+  g.add(beam);
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-3.2, 0);
+  pedShape.lineTo(0, 1.48);
+  pedShape.lineTo(3.2, 0);
+  pedShape.closePath();
+  const pedGeo = new THREE.ExtrudeGeometry(pedShape, { depth: 3.65, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 2 });
+  pedGeo.translate(0, 0, -1.825);
+  const pediment = new THREE.Mesh(pedGeo, marble);
+  pediment.position.y = 5.18;
+  g.add(pediment);
+
+  // Golden glowing Atlantis crest + central aqua altar crystal
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), gold);
+  crest.position.set(0, 5.75, 1.9);
+  g.add(crest);
+  const altar = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.72, 0.9, 12), marble);
+  altar.position.set(0, 1.48, 0);
+  g.add(altar);
+  const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 1), aquaCore);
+  orb.position.set(0, 2.55, 0);
+  g.add(orb);
+
+  // Twin front golden braziers with glowing flames
+  for (const bx of [-2.85, 2.85]) {
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.2, 10), gold);
+    stand.position.set(bx, 0.95, 1.95);
+    g.add(stand);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.65, 8), fireMat);
+    flame.position.set(bx, 1.82, 1.95);
+    g.add(flame);
+  }
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#38bdf8', 22, 16, 2);
+    p.position.set(0, 2.9, 1.0);
+    g.add(p);
+  }
+
+  return {
+    group: g,
+    update(elapsed: number) {
+      orb.position.y = 2.58 + Math.sin(elapsed * 2.2) * 0.16;
+      orb.rotation.y = elapsed * 1.1;
+      fireMat.emissiveIntensity = 1.95 + Math.sin(elapsed * 6.4) * 0.35;
+    },
+  };
+}
+
+function createLanternPagodaLit(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(3.2, 0.46));
+  g.add(createFloorGlowDisc('#fb7185', 3.4, 0.36));
+
+  const lacquer = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.38, metalness: 0.16 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.46, metalness: 0.4 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: getStoneBrickTex(), roughness: 0.85 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.9, roughness: 0.22 });
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: '#fef3c7',
+    emissive: '#f97316',
+    emissiveIntensity: 2.3,
+    roughness: 0.18,
+  });
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.65, 4.2), stoneMat);
+  base.position.y = 0.32;
+  g.add(base);
+
+  // 3 stacked Japanese pagoda tiers with sweeping dark eaves & hanging glowing lanterns
+  const tiers = [
+    { y: 0.65, w: 3.1, h: 1.55, roofW: 4.9 },
+    { y: 2.48, w: 2.3, h: 1.32, roofW: 3.85 },
+    { y: 4.08, w: 1.55, h: 1.15, roofW: 2.85 },
+  ];
+  const lanterns: { mesh: THREE.Mesh; baseX: number }[] = [];
+  for (const t of tiers) {
+    const core = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.w), lacquer);
+    core.position.y = t.y + t.h * 0.5;
+    g.add(core);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(t.w * 0.56, t.h * 0.55, t.w + 0.08), lanternMat);
+    win.position.y = t.y + t.h * 0.52;
+    g.add(win);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(t.roofW * 0.68, 0.72, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = t.y + t.h + 0.28;
+    g.add(roof);
+
+    // 2 glowing corner hanging lanterns per tier
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), lanternMat);
+      l.scale.set(0.85, 1.18, 0.85);
+      const bx = sx * (t.roofW * 0.44);
+      l.position.set(bx, t.y + t.h - 0.14, t.roofW * 0.44);
+      g.add(l);
+      lanterns.push({ mesh: l, baseX: bx });
+    }
+  }
+
+  // Golden rooftop finial spire
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 1.35, 10), gold);
+  spire.position.y = 6.2;
+  g.add(spire);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), gold);
+  orb.position.y = 6.85;
+  g.add(orb);
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#fb923c', 22, 15, 2);
+    p.position.set(0, 2.8, 1.8);
+    g.add(p);
+  }
+
+  return {
+    group: g,
+    update(elapsed: number) {
+      lanternMat.emissiveIntensity = 1.95 + Math.sin(elapsed * 2.8) * 0.35;
+      for (let i = 0; i < lanterns.length; i++) {
+        lanterns[i].mesh.position.x = lanterns[i].baseX + Math.sin(elapsed * 1.9 + i) * 0.04;
+      }
+    },
+  };
+}
+
+function createCrystalFountainLit(): { group: THREE.Group; update: (elapsed: number) => void } {
+  const g = new THREE.Group();
+  g.add(getContactShadowDisc(3.5, 0.46));
+  g.add(createFloorGlowDisc('#a855f7', 3.8, 0.4));
+
+  const marble = new THREE.MeshStandardMaterial({ map: getMarbleTex(), roughness: 0.32, metalness: 0.15 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 });
+  const waterGlow = new THREE.MeshStandardMaterial({
+    color: '#e0f2fe',
+    emissive: '#38bdf8',
+    emissiveIntensity: 1.5,
+    roughness: 0.06,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.9,
+  });
+  const prismMat = new THREE.MeshStandardMaterial({
+    color: '#e879f9',
+    emissive: '#a855f7',
+    emissiveIntensity: 1.9,
+    roughness: 0.06,
+    metalness: 0.5,
+  });
+
+  // Tiered marble basin
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.2, 0.72, 20), marble);
+  basin.position.y = 0.36;
+  g.add(basin);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.14, 10, 24), gold);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.72;
+  g.add(rim);
+  const pool = new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.38, 0.08, 20), waterGlow);
+  pool.position.y = 0.7;
+  g.add(pool);
+
+  // Mid pedestal & upper bowl
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.55, 14), marble);
+  stem.position.y = 1.45;
+  g.add(stem);
+  const midBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.75, 0.45, 18), marble);
+  midBowl.position.y = 2.25;
+  g.add(midBowl);
+  const midWater = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.08, 18), waterGlow);
+  midWater.position.y = 2.48;
+  g.add(midWater);
+
+  // Floating rotating color-shifting crystal prism crown!
+  const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.76, 0), prismMat);
+  prism.scale.set(0.82, 1.52, 0.82);
+  prism.position.y = 3.85;
+  g.add(prism);
+
+  // Rising glowing water droplet orbs
+  const dropMat = new THREE.MeshBasicMaterial({ color: '#e0faff', transparent: true, opacity: 0.78 });
+  const drops = Array.from({ length: 14 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), dropMat);
+    const angle = (i / 14) * Math.PI * 2;
+    g.add(m);
+    return { m, angle, phase: i * 0.35 };
+  });
+
+  if (!isMobileDevice) {
+    const p = new THREE.PointLight('#c084fc', 26, 17, 2);
+    p.position.set(0, 3.8, 0.6);
+    g.add(p);
+  }
+
+  const col = new THREE.Color();
+  return {
+    group: g,
+    update(elapsed: number) {
+      prism.rotation.y = elapsed * 1.3;
+      prism.position.y = 3.85 + Math.sin(elapsed * 2.4) * 0.22;
+      const hue = 0.56 + Math.sin(elapsed * 0.7) * 0.22;
+      col.setHSL(hue, 0.9, 0.62);
+      prismMat.emissive.copy(col);
+      prismMat.color.copy(col).lerp(new THREE.Color('#ffffff'), 0.45);
+      for (const d of drops) {
+        const t = (elapsed * 1.1 + d.phase) % 1;
+        const r = t * 1.95;
+        const arcY = 2.5 + Math.sin(t * Math.PI) * 1.65 - t * 1.8;
+        d.m.position.set(Math.cos(d.angle) * r, arcY, Math.sin(d.angle) * r);
+      }
+    },
+  };
+}
+
 // --- Shared single-context offscreen 3D thumbnail generator for ALL decorations ---
 const decorThumbCache = new Map<string, string>();
 const decorThumbListeners = new Map<string, Set<(url: string) => void>>();
@@ -1330,6 +1726,14 @@ async function buildDecorPreviewGroup(def: DecorDefinition): Promise<THREE.Group
     model = createNeonVolcano().group;
   } else if (def.kind === 'bubble_wall_lit') {
     model = createBubbleWall().group;
+  } else if (def.kind === 'modern_villa_lit') {
+    model = createModernVillaLit();
+  } else if (def.kind === 'temple_lit') {
+    model = createTempleLit().group;
+  } else if (def.kind === 'lantern_pagoda_lit') {
+    model = createLanternPagodaLit().group;
+  } else if (def.kind === 'crystal_fountain_lit') {
+    model = createCrystalFountainLit().group;
   } else if (def.modelFile) {
     const gltf = await loadDecorGlb(def.modelFile);
     model = gltf.scene.clone(true);

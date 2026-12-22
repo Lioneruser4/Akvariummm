@@ -36,6 +36,14 @@ export const MAX_FISH_GROWTH = 2.15;
 export const ROULETTE_LENGTH = 56;
 export const ROULETTE_WINNER_INDEX = 42;
 export const DAY_MS = 24 * 60 * 60 * 1000;
+export const WHEEL_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour cooldown per paid spin
+
+export function getWheelCooldownLeftMs(state: GameSaveData, nowMs = Date.now()): number {
+  if ((state.wheelFreeSpins ?? 0) > 0) return 0;
+  const lastAt = state.lastWheelSpinAt ?? 0;
+  if (!Number.isFinite(lastAt) || lastAt <= 0) return 0;
+  return Math.max(0, WHEEL_COOLDOWN_MS - (nowMs - lastAt));
+}
 
 let uidCounter = 0;
 
@@ -649,21 +657,43 @@ export function upgradeTank(
 export function spinMoneyWheel(
   state: GameSaveData,
   bet: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  nowMs = Date.now()
 ):
-  | { ok: true; state: GameSaveData; segmentIndex: number; multiplier: number; winAmount: number }
+  | {
+      ok: true;
+      state: GameSaveData;
+      segmentIndex: number;
+      multiplier: number;
+      winAmount: number;
+      bonusSpins: number;
+      usedFreeSpin: boolean;
+      effectiveBet: number;
+    }
   | { ok: false; error: string } {
-  const safeBet = Math.round(bet);
-  if (!Number.isFinite(safeBet) || safeBet <= 0) {
+  const freeSpinsBefore = Math.max(0, Math.floor(state.wheelFreeSpins ?? 0));
+  const usedFreeSpin = freeSpinsBefore > 0;
+
+  if (!usedFreeSpin) {
+    const waitMs = getWheelCooldownLeftMs(state, nowMs);
+    if (waitMs > 0) {
+      const mins = Math.ceil(waitMs / 60000);
+      return { ok: false, error: `Çark soğuma süresinde! ${mins} dk sonra tekrar çevirebilirsin.` };
+    }
+  }
+
+  const effectiveBet = Math.round(usedFreeSpin ? state.wheelFreeSpinBet || bet : bet);
+  if (!Number.isFinite(effectiveBet) || effectiveBet <= 0) {
     return { ok: false, error: 'Geçerli bir bahis seç.' };
   }
-  if (state.balance < safeBet) {
+  if (!usedFreeSpin && state.balance < effectiveBet) {
     return { ok: false, error: 'Yetersiz bakiye.' };
   }
-  // Anti-streak: NEVER allow 0x twice in a row!
+
+  // Anti-streak: NEVER allow 0x twice in a row (bonusSpins slice is NOT a 0x loss!)
   const disallowZero = state.lastWheelMultiplier === 0;
   const candidates = WHEEL_SEGMENTS.map((seg, idx) => ({ seg, idx })).filter(
-    ({ seg }) => !(disallowZero && seg.multiplier === 0)
+    ({ seg }) => !(disallowZero && seg.multiplier === 0 && !seg.bonusSpins)
   );
   const totalWeight = candidates.reduce((sum, item) => sum + item.seg.weight, 0);
   const roll = Math.min(0.999999, Math.max(0, rng())) * totalWeight;
@@ -676,17 +706,30 @@ export function spinMoneyWheel(
       break;
     }
   }
+
   const segment = WHEEL_SEGMENTS[segmentIndex];
-  const winAmount = Math.round(safeBet * segment.multiplier);
+  const bonusSpins = segment.bonusSpins ?? 0;
+  const winAmount = bonusSpins > 0 ? 0 : Math.round(effectiveBet * segment.multiplier);
+  const nextFreeSpins = Math.max(0, freeSpinsBefore - (usedFreeSpin ? 1 : 0)) + bonusSpins;
+  const nextBalance = usedFreeSpin ? state.balance + winAmount : state.balance - effectiveBet + winAmount;
+  const nextLastSpinAt = bonusSpins > 0 ? state.lastWheelSpinAt ?? 0 : usedFreeSpin ? state.lastWheelSpinAt ?? nowMs : nowMs;
+  const nextFreeSpinBet = nextFreeSpins > 0 ? effectiveBet : state.wheelFreeSpinBet ?? 0;
+
   return {
     ok: true,
     segmentIndex,
     multiplier: segment.multiplier,
     winAmount,
+    bonusSpins,
+    usedFreeSpin,
+    effectiveBet,
     state: {
       ...state,
-      balance: state.balance - safeBet + winAmount,
-      lastWheelMultiplier: segment.multiplier,
+      balance: Math.max(0, nextBalance),
+      lastWheelMultiplier: bonusSpins > 0 ? null : segment.multiplier,
+      lastWheelSpinAt: nextLastSpinAt,
+      wheelFreeSpins: nextFreeSpins,
+      wheelFreeSpinBet: nextFreeSpinBet,
     },
   };
 }
@@ -955,6 +998,18 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       typeof obj.lastWheelMultiplier === 'number' && Number.isFinite(obj.lastWheelMultiplier)
         ? obj.lastWheelMultiplier
         : null,
+    lastWheelSpinAt:
+      typeof obj.lastWheelSpinAt === 'number' && Number.isFinite(obj.lastWheelSpinAt)
+        ? Math.max(0, obj.lastWheelSpinAt)
+        : 0,
+    wheelFreeSpins:
+      typeof obj.wheelFreeSpins === 'number' && Number.isFinite(obj.wheelFreeSpins)
+        ? Math.max(0, Math.floor(obj.wheelFreeSpins))
+        : 0,
+    wheelFreeSpinBet:
+      typeof obj.wheelFreeSpinBet === 'number' && Number.isFinite(obj.wheelFreeSpinBet)
+        ? Math.max(0, Math.round(obj.wheelFreeSpinBet))
+        : 0,
     qualityMode:
       obj.qualityMode === 'low' || obj.qualityMode === 'high' || obj.qualityMode === 'auto'
         ? obj.qualityMode

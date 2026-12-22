@@ -177,6 +177,22 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
     mat.color.set(isLight ? '#f1f5f9' : isDark ? '#172554' : isFin ? '#0284c7' : '#2563eb');
     mat.metalness = 0.42;
     mat.roughness = 0.14;
+  } else if (species.modelPattern === 'chrome_mirror') {
+    mat.map = null;
+    mat.color.set(isLight ? '#ffffff' : isDark ? '#64748b' : isFin ? '#bae6fd' : '#e2e8f0');
+    mat.metalness = 0.96;
+    mat.roughness = 0.07;
+    mat.emissive.set('#0284c7');
+    mat.emissiveIntensity = isFin ? 0.24 : 0.1;
+    mat.envMapIntensity = 2.35;
+  } else if (species.modelPattern === 'iridescent_pearl') {
+    mat.map = null;
+    mat.color.set(isLight ? '#f8fafc' : isDark ? '#a855f7' : isFin ? '#f472b6' : '#7dd3fc');
+    mat.metalness = 0.78;
+    mat.roughness = 0.09;
+    mat.emissive.set(isDark ? '#7e22ce' : isFin ? '#db2777' : '#06b6d4');
+    mat.emissiveIntensity = 0.26;
+    mat.envMapIntensity = 2.2;
   } else {
     // Preserve native GLB material colors, enriched with vivid aquarium clarity & wet sheen!
     const hsl = { h: 0, s: 0, l: 0 };

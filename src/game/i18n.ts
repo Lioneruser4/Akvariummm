@@ -109,6 +109,7 @@ export interface TranslationPack {
   quickSell: string;
   claimFood: string;
   languageLabel: string;
+  moveDecor: string;
 }
 
 const TR: TranslationPack = {
@@ -187,13 +188,13 @@ const TR: TranslationPack = {
   resume: 'Devam Et',
   home: 'Ana Ekran',
   wheelTitle: 'Şans Para Çarkı',
-  wheelSubtitle: '1x · 1.5x · 2x · 3x · 5x · 10x · 50x · 75x · 100x ★',
+  wheelSubtitle: 'Her 1 saatte 1 · 1x · 1.5x · 2x · 3x · 5x · 10x · 5SPIN · 100x ★',
   wheelBet: 'Bahis',
   wheelSpin: 'Çarkı Çevir',
   wheelSpinning: 'Dönüyor...',
   wheelWin: 'Tebrikler! Kazandın:',
   wheelLose: '0x geldi — bu sefer olmadı!',
-  wheelRuleNote: '1x · 1.5x · 2x · 3x · 5x · 10x · 50x · 75x · 100x ★',
+  wheelRuleNote: 'Her 1 saatte 1 ücretsiz çevirme · 5SPIN = 5 bedava dönüş!',
   close: 'Kapat',
   skip: 'Atla',
   fast: 'Hızlı',
@@ -202,6 +203,7 @@ const TR: TranslationPack = {
   quickSell: 'Hemen Sat',
   claimFood: 'Yem Deposuna Ekle',
   languageLabel: 'Dil',
+  moveDecor: 'Eşya Taşı',
 };
 
 const AZ: TranslationPack = {
@@ -280,13 +282,13 @@ const AZ: TranslationPack = {
   resume: 'Davam Et',
   home: 'Ana Ekran',
   wheelTitle: 'Şans Pul Çarxı',
-  wheelSubtitle: '1x · 1.5x · 2x · 3x · 5x · 10x · 50x · 75x · 100x ★',
+  wheelSubtitle: 'Hər 1 saatda 1 · 1x · 1.5x · 2x · 3x · 5x · 10x · 5SPIN · 100x ★',
   wheelBet: 'Mərc',
   wheelSpin: 'Çarxı Fırlat',
   wheelSpinning: 'Fırlanır...',
   wheelWin: 'Təbriklər! Qazandın:',
   wheelLose: '0x çıxdı — bu dəfə alınmadı!',
-  wheelRuleNote: '1x · 1.5x · 2x · 3x · 5x · 10x · 50x · 75x · 100x ★',
+  wheelRuleNote: 'Hər 1 saatda 1 dəfə · 5SPIN = 5 pulsuz fırlatma!',
   close: 'Bağla',
   skip: 'Keç',
   fast: 'Sürətli',
@@ -295,6 +297,7 @@ const AZ: TranslationPack = {
   quickSell: 'Dərhal Sat',
   claimFood: 'Yem Anbarına Əlavə Et',
   languageLabel: 'Dil',
+  moveDecor: 'Əşya Daşı',
 };
 
 const EN: TranslationPack = {
@@ -373,13 +376,13 @@ const EN: TranslationPack = {
   resume: 'Resume',
   home: 'Home',
   wheelTitle: 'Fortune Money Wheel',
-  wheelSubtitle: '1x · 1.5x · 2x · 3x · 5x · 10x · 50x · 75x · 100x ★',
+  wheelSubtitle: 'Once per hour · 1x · 1.5x · 2x · 3x · 5x · 10x · 5SPIN · 100x ★',
   wheelBet: 'Bet',
   wheelSpin: 'Spin Wheel',
   wheelSpinning: 'Spinning...',
   wheelWin: 'Congrats! You won:',
   wheelLose: 'Landed on 0x — better luck next spin!',
-  wheelRuleNote: '1x · 1.5x · 2x · 3x · 5x · 10x · 50x · 75x · 100x ★',
+  wheelRuleNote: '1 spin per hour · 5SPIN awards 5 free spins!',
   close: 'Close',
   skip: 'Skip',
   fast: 'Fast',
@@ -388,6 +391,7 @@ const EN: TranslationPack = {
   quickSell: 'Quick Sell',
   claimFood: 'Add to Pantry',
   languageLabel: 'Language',
+  moveDecor: 'Move Decor',
 };
 
 export const I18N: Record<LangCode, TranslationPack> = { tr: TR, az: AZ, en: EN };
