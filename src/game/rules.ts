@@ -285,7 +285,25 @@ export function createCaseOpening(
   };
 }
 
-export const EGG_INTERVAL_MS = 6 * 60 * 60 * 1000; // 1 egg per 6 real hours = 2 eggs per 12h per fish
+export const EGG_INTERVAL_MS = 6 * 60 * 60 * 1000; // Base cycle (clownfish = 6h = 2 eggs/12h)
+
+/**
+ * Cheaper fish lay eggs faster; rare/expensive trophy fish take longer.
+ * Still pauses automatically until the player collects the pending egg!
+ */
+export function getEggIntervalMsForSpecies(sp: FishSpecies): number {
+  const hour = 60 * 60 * 1000;
+  const price = sp.sellPrice;
+  if (price <= 32) return 4 * hour;
+  if (price <= 45) return 5 * hour;
+  if (price <= 150) return 6 * hour;
+  if (price <= 500) return 8 * hour;
+  if (price <= 1500) return 10 * hour;
+  if (price <= 5000) return 13 * hour;
+  if (price <= 15000) return 16 * hour;
+  if (price <= 60000) return 20 * hour;
+  return 24 * hour;
+}
 
 export function createFishInstance(
   speciesId: string,
@@ -460,13 +478,14 @@ export function applyRealTimeElapsed(
       ? fish.lastEggAt
       : nowMs;
 
-    // 12-hour real-time cycle: 2 eggs / 12h (1 egg every 6h). Pauses while fish has an uncollected egg!
+    // Price-scaled real-time egg cycle (cheaper fish faster, expensive slower). Pauses while fish has an uncollected egg!
+    const fishEggIntervalMs = getEggIntervalMsForSpecies(sp);
     if (uncollectedParents.has(fish.uid)) {
       nextLastEggAt = nowMs;
     } else if (
       nextHunger >= 35 &&
       totalEggCount < MAX_TANK_EGGS &&
-      nowMs - nextLastEggAt >= EGG_INTERVAL_MS
+      nowMs - nextLastEggAt >= fishEggIntervalMs
     ) {
       const laid = createEggInstance(fish);
       laid.createdAt = nowMs;

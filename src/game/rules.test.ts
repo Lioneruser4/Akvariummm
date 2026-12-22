@@ -24,6 +24,7 @@ import {
   discardCarcass,
   EGG_INTERVAL_MS,
   feedFishWithFood,
+  getEggIntervalMsForSpecies,
   getFishSellValue,
   getWheelCooldownLeftMs,
   normalizeOdds,
@@ -357,5 +358,17 @@ test('real-time eggs spawn at 6h intervals (2 per 12h) and pause until uncollect
   };
   const afterCollect6h = applyRealTimeElapsed(collected, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS * 2);
   assert.equal(afterCollect6h.newEggs.length, 1);
+
+  // Cheaper fish lay eggs strictly faster than expensive fish
+  const cheapMs = getEggIntervalMsForSpecies(getSpeciesById('neon_tetra'));
+  const clownMs = getEggIntervalMsForSpecies(getSpeciesById('clownfish'));
+  const rareMs = getEggIntervalMsForSpecies(getSpeciesById('blue_tang'));
+  const sharkMs = getEggIntervalMsForSpecies(getSpeciesById('great_white'));
+  const kingMs = getEggIntervalMsForSpecies(getSpeciesById('sovereign_leviathan_king'));
+  assert.ok(cheapMs < clownMs);
+  assert.equal(clownMs, EGG_INTERVAL_MS);
+  assert.ok(clownMs < rareMs);
+  assert.ok(rareMs < sharkMs);
+  assert.ok(sharkMs < kingMs);
 });
 

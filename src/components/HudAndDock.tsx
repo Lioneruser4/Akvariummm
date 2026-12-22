@@ -1,8 +1,10 @@
 import {
   ArrowUpCircle,
+  BarChart3,
   Box,
   ChevronDown,
   ChevronUp,
+  Crown,
   Disc3,
   Fish,
   Home,
@@ -32,12 +34,13 @@ import {
   TANK_UPGRADES,
   TEMPERAMENT_LABELS,
   formatCoins,
+  getDecorById,
   getFoodById,
   getSpeciesById,
   getTankTier,
 } from '../game/catalog';
-import { LangCode, getText, rarityLabel, temperamentLabel } from '../game/i18n';
-import { getCaseDropStats, getCaseMinReturnValue, getFishSellValue } from '../game/rules';
+import { LangCode, formatHoursLoc, getText, rarityLabel, temperamentLabel } from '../game/i18n';
+import { getCaseDropStats, getCaseMinReturnValue, getEggIntervalMsForSpecies, getFishSellValue } from '../game/rules';
 import { DockTab, GameSaveData, OwnedFish } from '../game/types';
 import { soundEngine } from '../game/audio';
 import { CaseSvg, CoinSvg, DecorPreviewIcon, EggSvg, FishPreviewIcon } from './FishPreviewIcon';
@@ -127,6 +130,16 @@ export function HudAndDock({
   const activeFoodCount = save.foodInventory[activeFood.id] ?? 0;
   const totalEggValue = save.eggs.reduce((sum, e) => sum + e.value, 0);
   const hungryCount = save.fish.filter((f) => f.hunger < 35).length;
+  const sortedFishByValue = [...save.fish]
+    .map((f) => ({ fish: f, species: getSpeciesById(f.speciesId), value: getFishSellValue(f) }))
+    .sort((a, b) => b.value - a.value);
+  const totalFishValue = sortedFishByValue.reduce((sum, row) => sum + row.value, 0);
+  const ownedDecors = save.ownedDecorIds.map((id) => getDecorById(id));
+  const totalDecorValue = ownedDecors.reduce((sum, d) => sum + d.price, 0);
+  const totalNetWorth = save.balance + totalFishValue + totalEggValue + totalDecorValue;
+  const mostExpensive = sortedFishByValue[0] ?? null;
+  const rarePlusCount = sortedFishByValue.filter((row) => row.species.rarity === 'gold' || row.species.rarity === 'legendary').length;
+  const sharkCount = sortedFishByValue.filter((row) => row.species.isShark).length;
 
   return (
     <div className="hud-safe-shell fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
@@ -479,8 +492,8 @@ export function HudAndDock({
           className="fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full text-xs font-extrabold text-[#041824] border border-[#fef08a] pointer-events-none whitespace-nowrap"
           style={{
             bottom: dockHidden
-              ? 'max(64px, calc(env(safe-area-inset-bottom) + 56px))'
-              : 'max(106px, calc(env(safe-area-inset-bottom) + 96px))',
+              ? 'max(48px, calc(env(safe-area-inset-bottom) + 42px))'
+              : 'max(118px, calc(env(safe-area-inset-bottom) + 110px))',
             background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
             boxShadow: '0 8px 22px rgba(245, 183, 39, 0.45)',
           }}
@@ -507,12 +520,13 @@ export function HudAndDock({
             >
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="w-7 h-7 rounded-lg bg-[#f5b727]/16 border border-[#f5b727]/35 flex items-center justify-center shrink-0">
-                  {activeTab === 'shop' && <ShoppingBag className="w-4 h-4 text-[#fde047]" />}
-                  {activeTab === 'foods' && <Utensils className="w-4 h-4 text-[#fde047]" />}
-                  {activeTab === 'decor' && <Home className="w-4 h-4 text-[#fde047]" />}
-                  {activeTab === 'cases' && <Box className="w-4 h-4 text-[#fde047]" />}
-                  {activeTab === 'eggs' && <Sparkles className="w-4 h-4 text-[#fde047]" />}
-                  {activeTab === 'inventory' && <Fish className="w-4 h-4 text-[#fde047]" />}
+                  {activeTab === 'shop' && <ShoppingBag className="w-4 h-4 text-[#34d399]" />}
+                  {activeTab === 'foods' && <Utensils className="w-4 h-4 text-[#38bdf8]" />}
+                  {activeTab === 'decor' && <Home className="w-4 h-4 text-[#c084fc]" />}
+                  {activeTab === 'cases' && <Box className="w-4 h-4 text-[#f87171]" />}
+                  {activeTab === 'eggs' && <Sparkles className="w-4 h-4 text-[#22d3ee]" />}
+                  {activeTab === 'inventory' && <Fish className="w-4 h-4 text-[#60a5fa]" />}
+                  {activeTab === 'stats' && <BarChart3 className="w-4 h-4 text-[#2dd4bf]" />}
                 </span>
                 <h2 className="font-display font-extrabold text-sm sm:text-base text-white truncate">
                   {activeTab === 'shop' && `${t.shopTitle} (${SHOP_FISH_CATALOG.length})`}
@@ -521,6 +535,7 @@ export function HudAndDock({
                   {activeTab === 'cases' && t.casesTitle}
                   {activeTab === 'eggs' && `${t.eggsTitle} (${save.eggs.length})`}
                   {activeTab === 'inventory' && `${t.tankTitle} (${save.fish.length}/${tankTier.maxFish})`}
+                  {activeTab === 'stats' && t.statsTitle}
                 </h2>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1121,6 +1136,187 @@ export function HudAndDock({
                   </div>
                 </div>
               )}
+
+              {/* AQUARIUM SUMMARY TABLE (TABLO) */}
+              {activeTab === 'stats' && (
+                <div className="space-y-3">
+                  {/* Top Summary Metrics */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="rounded-xl p-3 border border-emerald-400/40 bg-emerald-950/45">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/80">
+                        Balık Değeri
+                      </div>
+                      <div className="font-mono-num font-extrabold text-base sm:text-lg text-emerald-300 mt-0.5">
+                        {formatCoins(totalFishValue)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl p-3 border border-violet-400/40 bg-violet-950/45">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-violet-200/80">
+                        Eşya Değeri
+                      </div>
+                      <div className="font-mono-num font-extrabold text-base sm:text-lg text-violet-300 mt-0.5">
+                        {formatCoins(totalDecorValue)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl p-3 border border-amber-400/45 bg-amber-950/45">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200/85">
+                        Bakiye
+                      </div>
+                      <div className="font-mono-num font-extrabold text-base sm:text-lg text-[#fde047] mt-0.5">
+                        {formatCoins(save.balance)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl p-3 border border-cyan-300/50 bg-cyan-950/50">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200/85">
+                        Toplam Servet
+                      </div>
+                      <div className="font-mono-num font-extrabold text-base sm:text-lg text-[#67e8f9] mt-0.5">
+                        {formatCoins(totalNetWorth)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick Composition Strip */}
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num">
+                    <span className="px-2.5 py-1 rounded-lg bg-white/8 border border-white/12 text-sky-100">
+                      Balık: <strong>{save.fish.length}/{tankTier.maxFish}</strong>
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200">
+                      Nadir / Özel ★: <strong>{rarePlusCount}</strong>
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-400/35 text-red-200">
+                      Yırtıcı: <strong>{sharkCount}</strong>
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-cyan-200">
+                      Yumurta: <strong>{save.eggs.length} ({formatCoins(totalEggValue)})</strong>
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-violet-500/15 border border-violet-400/35 text-violet-200">
+                      Eşya: <strong>{ownedDecors.length}</strong>
+                    </span>
+                  </div>
+
+                  {/* Most Expensive Fish Spotlight */}
+                  {mostExpensive && (
+                    <div
+                      className="rounded-2xl p-3 border flex flex-wrap items-center justify-between gap-3"
+                      style={{
+                        background: 'linear-gradient(90deg, rgba(120, 74, 8, 0.45) 0%, rgba(12, 39, 58, 0.94) 100%)',
+                        borderColor: RARITIES[mostExpensive.species.rarity].color,
+                      }}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-20 h-14 rounded-xl bg-[#072032]/85 flex items-center justify-center border border-white/10 shrink-0">
+                          <FishPreviewIcon species={mostExpensive.species} className="w-20 h-14" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#fde047] flex items-center gap-1">
+                            <Crown className="w-3.5 h-3.5" />
+                            En Pahalı Balık
+                          </div>
+                          <div className="font-display font-extrabold text-base text-white truncate">
+                            {mostExpensive.species.name}
+                          </div>
+                          <div className="text-[11px] font-mono-num text-sky-200/85">
+                            <span style={{ color: RARITIES[mostExpensive.species.rarity].color }}>
+                              {rarityLabel(mostExpensive.species.rarity, lang)}
+                            </span>
+                            {' · '}
+                            {mostExpensive.fish.growth.toFixed(2)}x
+                            {' · '}
+                            🥚 {formatHoursLoc(getEggIntervalMsForSpecies(mostExpensive.species) / 3600000, lang)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[10px] text-emerald-200/80 font-bold">Güncel Değer</div>
+                        <div className="font-mono-num font-extrabold text-xl text-[#4ade80]">
+                          {formatCoins(mostExpensive.value)}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Sorted Fish Table */}
+                  <div className="rounded-xl border border-sky-200/18 overflow-hidden bg-[#071f31]/80">
+                    <div className="px-3 py-2 border-b border-sky-200/12 flex items-center justify-between text-xs font-display font-bold text-sky-100">
+                      <span>Akvaryumdaki Tüm Balıklar (Pahalıdan Ucuza)</span>
+                      <span className="font-mono-num text-sky-300">{sortedFishByValue.length}</span>
+                    </div>
+                    {sortedFishByValue.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-sky-200/70">
+                        Akvaryumda henüz balık yok.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-[11px] sm:text-xs">
+                          <thead>
+                            <tr className="bg-white/5 text-sky-200/75 text-[10px] uppercase tracking-wider">
+                              <th className="py-2 px-2.5">#</th>
+                              <th className="py-2 px-2">Balık</th>
+                              <th className="py-2 px-2 hidden sm:table-cell">Nadirlik</th>
+                              <th className="py-2 px-2 text-center">Boy</th>
+                              <th className="py-2 px-2 text-center">Yumurta</th>
+                              <th className="py-2 px-2.5 text-right">Değer</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/8 font-mono-num">
+                            {sortedFishByValue.map((row, idx) => {
+                              const r = RARITIES[row.species.rarity];
+                              const eggHrs = getEggIntervalMsForSpecies(row.species) / 3600000;
+                              return (
+                                <tr key={row.fish.uid} className={idx === 0 ? 'bg-amber-500/10' : 'hover:bg-white/5'}>
+                                  <td className="py-1.5 px-2.5 text-sky-300/80 font-bold">{idx + 1}</td>
+                                  <td className="py-1.5 px-2 font-sans">
+                                    <div className="flex items-center gap-2 min-w-[120px]">
+                                      <FishPreviewIcon species={row.species} className="w-10 h-7 shrink-0" />
+                                      <div className="min-w-0">
+                                        <div className="font-bold text-white truncate max-w-[140px] sm:max-w-[200px]">
+                                          {row.species.name}
+                                        </div>
+                                        <div className="text-[10px] sm:hidden" style={{ color: r.color }}>
+                                          {rarityLabel(row.species.rarity, lang)}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-1.5 px-2 hidden sm:table-cell font-sans font-bold" style={{ color: r.color }}>
+                                    {rarityLabel(row.species.rarity, lang)}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center text-sky-200">{row.fish.growth.toFixed(2)}x</td>
+                                  <td className="py-1.5 px-2 text-center text-cyan-200">{formatHoursLoc(eggHrs, lang)}</td>
+                                  <td className="py-1.5 px-2.5 text-right font-extrabold text-[#4ade80]">
+                                    {formatCoins(row.value)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Owned Decorations Summary */}
+                  {ownedDecors.length > 0 && (
+                    <div className="rounded-xl border border-violet-300/20 bg-[#0b1f34]/80 p-3">
+                      <div className="flex items-center justify-between text-xs font-display font-bold text-violet-200 mb-2">
+                        <span>Sahip Olunan Eşyalar ({ownedDecors.length})</span>
+                        <span className="font-mono-num text-violet-300">{formatCoins(totalDecorValue)}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ownedDecors.map((d) => (
+                          <span
+                            key={d.id}
+                            className="px-2 py-1 rounded-lg text-[10px] font-semibold border border-violet-400/25 bg-violet-950/40 text-violet-100"
+                          >
+                            {d.name} · <span className="font-mono-num text-violet-300">{formatCoins(d.price)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1155,49 +1351,51 @@ export function HudAndDock({
           {!dockHidden && (
             <nav
               aria-label="Akvaryum araçları"
-              className="dock-nav-bar p-2 rounded-[22px] border border-sky-200/25"
+              className="dock-nav-bar p-1.5 sm:p-2 rounded-[20px] border border-sky-200/25"
               style={{
-                background: 'linear-gradient(180deg, rgba(10, 38, 58, 0.96) 0%, rgba(4, 18, 30, 0.97) 100%)',
-                boxShadow: '0 14px 36px rgba(0,0,0,0.52), inset 0 1px 0 rgba(186,230,253,0.2)',
+                background: 'linear-gradient(180deg, rgba(8, 30, 48, 0.96) 0%, rgba(4, 15, 26, 0.98) 100%)',
+                boxShadow: '0 14px 36px rgba(0,0,0,0.58), inset 0 1px 0 rgba(186,230,253,0.2)',
               }}
             >
               {(
                 [
-                  { id: 'shop' as const, label: t.tabShop, Icon: ShoppingBag, badge: 0 },
-                  { id: 'foods' as const, label: t.tabFoods, Icon: Utensils, badge: 0 },
-                  { id: 'decor' as const, label: t.tabDecor, Icon: Home, badge: 0 },
-                  { id: 'cases' as const, label: t.tabCases, Icon: Box, badge: 0 },
-                  { id: 'eggs' as const, label: t.tabEggs, Icon: Sparkles, badge: save.eggs.length },
-                  { id: 'inventory' as const, label: t.tabTank, Icon: Fish, badge: save.fish.length },
+                  { id: 'shop' as const, label: t.tabShop, Icon: ShoppingBag, badge: 0, bg: 'linear-gradient(180deg, #10b981 0%, #047857 100%)', border: '#6ee7b7', glow: 'rgba(16,185,129,0.42)' },
+                  { id: 'foods' as const, label: t.tabFoods, Icon: Utensils, badge: 0, bg: 'linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%)', border: '#7dd3fc', glow: 'rgba(14,165,233,0.42)' },
+                  { id: 'decor' as const, label: t.tabDecor, Icon: Home, badge: 0, bg: 'linear-gradient(180deg, #8b5cf6 0%, #6d28d9 100%)', border: '#c4b5fd', glow: 'rgba(139,92,246,0.42)' },
+                  { id: 'cases' as const, label: t.tabCases, Icon: Box, badge: 0, bg: 'linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)', border: '#fca5a5', glow: 'rgba(239,68,68,0.46)' },
+                  { id: 'eggs' as const, label: t.tabEggs, Icon: Sparkles, badge: save.eggs.length, bg: 'linear-gradient(180deg, #06b6d4 0%, #0e7490 100%)', border: '#67e8f9', glow: 'rgba(6,182,212,0.42)' },
+                  { id: 'inventory' as const, label: t.tabTank, Icon: Fish, badge: save.fish.length, bg: 'linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%)', border: '#93c5fd', glow: 'rgba(59,130,246,0.42)' },
+                  { id: 'stats' as const, label: t.tabStats, Icon: BarChart3, badge: 0, bg: 'linear-gradient(180deg, #14b8a6 0%, #0f766e 100%)', border: '#5eead4', glow: 'rgba(20,184,166,0.42)' },
                 ]
-              ).map(({ id, label, Icon, badge }) => {
+              ).map(({ id, label, Icon, badge, bg, border, glow }) => {
                 const active = activeTab === id;
                 return (
                   <button
                     key={id}
                     type="button"
+                    data-testid={`dock-${id}-btn`}
                     onClick={() => {
                       soundEngine.playTap();
                       onSelectTab(active ? 'none' : id);
                     }}
-                    className="relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 min-h-[54px] sm:min-h-[46px] px-1.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl text-[11px] sm:text-sm font-display font-bold cursor-pointer whitespace-nowrap active:scale-[0.95] transition-all border"
+                    className="relative flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[48px] sm:min-h-[44px] px-1 sm:px-3 py-1.5 sm:py-2 rounded-2xl text-[10px] sm:text-xs font-display font-extrabold cursor-pointer whitespace-nowrap active:scale-[0.94] transition-all border text-white"
                     style={{
-                      background: active
-                        ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
-                        : 'linear-gradient(180deg, rgba(19, 58, 86, 0.65) 0%, rgba(10, 34, 52, 0.65) 100%)',
-                      borderColor: active ? '#fef08a' : 'rgba(186, 230, 253, 0.14)',
-                      color: active ? '#041824' : '#e4f4ff',
-                      boxShadow: active ? '0 6px 18px rgba(245, 183, 39, 0.34)' : 'none',
+                      background: bg,
+                      borderColor: active ? '#fef08a' : border,
+                      boxShadow: active
+                        ? `0 0 0 2px #fde047, 0 6px 20px ${glow}`
+                        : `0 4px 12px ${glow}55, inset 0 1px 0 rgba(255,255,255,0.28)`,
+                      filter: active ? 'brightness(1.12)' : 'none',
                     }}
                   >
-                    <Icon className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] shrink-0" />
-                    <span className="leading-none">{label}</span>
+                    <Icon className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] shrink-0 drop-shadow-sm" />
+                    <span className="leading-none drop-shadow-sm">{label}</span>
                     {badge > 0 && (
                       <span
-                        className="absolute -top-1 -right-1 sm:static sm:ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono-num font-extrabold flex items-center justify-center leading-none"
+                        className="absolute -top-1 -right-1 sm:static sm:ml-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[9px] font-mono-num font-extrabold flex items-center justify-center leading-none border border-white/60"
                         style={{
-                          backgroundColor: active ? '#041824' : id === 'eggs' ? '#38bdf8' : '#f5b727',
-                          color: active ? '#fde047' : '#041824',
+                          backgroundColor: '#fef08a',
+                          color: '#041824',
                         }}
                       >
                         {badge}
@@ -1215,14 +1413,14 @@ export function HudAndDock({
                   onSelectTab('none');
                   onOpenWheel();
                 }}
-                className="dock-wheel-span flex flex-row items-center justify-center gap-2 min-h-[54px] sm:min-h-[46px] px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-display font-extrabold cursor-pointer whitespace-nowrap text-[#fffbeb] border border-[#fef08a]/65 active:scale-[0.95] transition-transform"
+                className="dock-wheel-span flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[48px] sm:min-h-[44px] px-1 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl text-[10px] sm:text-xs font-display font-extrabold cursor-pointer whitespace-nowrap text-[#fffbeb] border border-[#fef08a]/80 active:scale-[0.94] transition-transform"
                 style={{
                   background: 'linear-gradient(180deg, #f59e0b 0%, #b45309 100%)',
-                  boxShadow: '0 6px 18px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(254, 240, 138, 0.45)',
+                  boxShadow: '0 4px 14px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(254, 240, 138, 0.5)',
                 }}
               >
-                <Disc3 className="w-5 h-5 shrink-0" />
-                <span>{t.tabWheel}</span>
+                <Disc3 className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] shrink-0" />
+                <span className="leading-none">{t.tabWheel}</span>
               </button>
             </nav>
           )}

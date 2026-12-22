@@ -4,7 +4,7 @@ export type FishTemperament = 'peaceful' | 'shark';
 
 export type GameScreenState = 'login' | 'title' | 'playing' | 'paused';
 
-export type DockTab = 'none' | 'shop' | 'foods' | 'decor' | 'cases' | 'wheel' | 'eggs' | 'inventory';
+export type DockTab = 'none' | 'shop' | 'foods' | 'decor' | 'cases' | 'wheel' | 'eggs' | 'inventory' | 'stats';
 
 export interface PlayerProfile {
   id: string;

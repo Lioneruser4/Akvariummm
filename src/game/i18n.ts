@@ -43,6 +43,8 @@ export interface TranslationPack {
   tabWheel: string;
   tabEggs: string;
   tabTank: string;
+  tabStats: string;
+  statsTitle: string;
   shopTitle: string;
   shopCaseNote: string;
   foodsTitle: string;
@@ -137,6 +139,8 @@ const TR: TranslationPack = {
   tabWheel: 'Çark',
   tabEggs: 'Yumurtalar',
   tabTank: 'Akvaryum',
+  tabStats: 'Tablo',
+  statsTitle: 'Akvaryum Değer & Balık Tablosu',
   shopTitle: 'Balık Mağazası',
   shopCaseNote: 'Nadir ve Altın ★ özel balıklar sadece kasalardan çıkar!',
   foodsTitle: 'Yem Mağazası & Seçimi',
@@ -231,6 +235,8 @@ const AZ: TranslationPack = {
   tabWheel: 'Çarx',
   tabEggs: 'Yumurtalar',
   tabTank: 'Akvarium',
+  tabStats: 'Cədvəl',
+  statsTitle: 'Akvarium Dəyər & Balıq Cədvəli',
   shopTitle: 'Balıq Mağazası',
   shopCaseNote: 'Nadir və Qızıl ★ xüsusi balıqlar yalnız kasalardan çıxır!',
   foodsTitle: 'Yem Mağazası və Seçimi',
@@ -325,6 +331,8 @@ const EN: TranslationPack = {
   tabWheel: 'Wheel',
   tabEggs: 'Eggs',
   tabTank: 'My Tank',
+  tabStats: 'Table',
+  statsTitle: 'Aquarium Value & Fish Table',
   shopTitle: 'Fish Shop',
   shopCaseNote: 'Rare & Gold ★ exclusive fish drop only from Cases!',
   foodsTitle: 'Food Shop & Selection',

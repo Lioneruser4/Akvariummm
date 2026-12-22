@@ -3168,7 +3168,7 @@ export const TANK_UPGRADES: TankUpgradeTier[] = [
     price: 0,
     maxFish: 12,
     worldHalfWidth: 23.0,
-    maxY: 46.0,
+    maxY: 62.0,
   },
   {
     level: 2,
@@ -3176,7 +3176,7 @@ export const TANK_UPGRADES: TankUpgradeTier[] = [
     price: 850,
     maxFish: 20,
     worldHalfWidth: 26.0,
-    maxY: 51.0,
+    maxY: 68.0,
   },
   {
     level: 3,
@@ -3184,7 +3184,7 @@ export const TANK_UPGRADES: TankUpgradeTier[] = [
     price: 2200,
     maxFish: 30,
     worldHalfWidth: 29.0,
-    maxY: 56.0,
+    maxY: 74.0,
   },
   {
     level: 4,
@@ -3192,7 +3192,7 @@ export const TANK_UPGRADES: TankUpgradeTier[] = [
     price: 5500,
     maxFish: 42,
     worldHalfWidth: 32.0,
-    maxY: 61.0,
+    maxY: 80.0,
   },
   {
     level: 5,
@@ -3200,7 +3200,7 @@ export const TANK_UPGRADES: TankUpgradeTier[] = [
     price: 12000,
     maxFish: 60,
     worldHalfWidth: 35.5,
-    maxY: 66.0,
+    maxY: 88.0,
   },
 ];
 

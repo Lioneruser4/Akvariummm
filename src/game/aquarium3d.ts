@@ -551,7 +551,7 @@ export function createAquarium3D(
     minX: -23.0,
     maxX: 23.0,
     minY: 1.5,
-    maxY: 46.0,
+    maxY: 62.0,
     minZ: -10.5,
     maxZ: 8.5,
   };
@@ -908,18 +908,18 @@ export function createAquarium3D(
   };
 
   let defaultZ = computeFitDistance(width, height);
-  camera.position.set(0, BOUNDS.maxY * 0.51, defaultZ);
+  camera.position.set(0, BOUNDS.maxY * 0.44, defaultZ);
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, BOUNDS.maxY * 0.51, 0);
+  controls.target.set(0, BOUNDS.maxY * 0.44, 0);
   controls.enableRotate = false;
   controls.enableZoom = true;
   controls.enablePan = true;
   controls.screenSpacePanning = true;
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
-  controls.minDistance = FRONT_Z + 8.5;
-  controls.maxDistance = Math.max(defaultZ * 2.2, 220);
+  controls.minDistance = FRONT_Z + 4.0;
+  controls.maxDistance = Math.max(defaultZ * 2.8, 340);
   controls.touches = {
     ONE: THREE.TOUCH.PAN,
     TWO: THREE.TOUCH.DOLLY_PAN,
@@ -1283,10 +1283,20 @@ export function createAquarium3D(
     cachedOwnedData = cachedFishArray.map((f) => f.data);
   };
 
-  const pickTarget = (sim: SimFish) => {
-    const padX = 2.0;
-    const padY = 1.6;
-    const padZ = 1.3;
+  // Real-life wild predators patrol aggressively, chase, and occasionally hunt in packs.
+  const isWildPredatorSpecies = (sp: ReturnType<typeof getSpeciesById>) =>
+    sp.isShark ||
+    /piranha|swordfish|marlin|sailfish|lionfish|moray|eel|orca|megalodon|kraken|leviathan|viper/i.test(
+      sp.id
+    );
+
+  // Shared sweeping corner-to-corner waypoints so same-species schools travel across the FULL aquarium!
+  const speciesSchoolWaypoints = new Map<string, { target: THREE.Vector3; timer: number }>();
+
+  const pickFullSweepPoint = (fromX: number, fromY: number, out: THREE.Vector3) => {
+    const padX = 1.6;
+    const padY = 1.8;
+    const padZ = 1.2;
     const minX = BOUNDS.minX + padX;
     const maxX = BOUNDS.maxX - padX;
     const minY = BOUNDS.minY + padY;
@@ -1295,37 +1305,53 @@ export function createAquarium3D(
     const maxZ = BOUNDS.maxZ - padZ;
     const spanX = maxX - minX;
     const spanY = maxY - minY;
-    // Deliberately pick across ALL 6 outer corners & depth zones so fish NEVER hug the center!
-    const pickOuterZone = Math.random() < 0.72;
-    let tx = sim.pos.x;
-    for (let attempt = 0; attempt < 8; attempt++) {
-      if (pickOuterZone) {
-        const goRight = sim.pos.x < 0 ? Math.random() < 0.85 : Math.random() < 0.15;
-        tx = goRight
-          ? minX + spanX * (0.62 + Math.random() * 0.38)
-          : minX + spanX * (Math.random() * 0.38);
-      } else {
-        tx = minX + Math.random() * spanX;
-      }
-      if (Math.abs(tx - sim.pos.x) >= spanX * 0.36) break;
-    }
-    // Wide vertical exploration across bottom, mid & top water layers!
+
+    // 84% of the time sweep deliberately to the far left OR far right outer strip (never hugging the center!)
+    const goRight = fromX < 0 ? Math.random() < 0.86 : Math.random() < 0.14;
+    const tx =
+      Math.random() < 0.84
+        ? goRight
+          ? maxX - Math.random() * (spanX * 0.28)
+          : minX + Math.random() * (spanX * 0.28)
+        : minX + Math.random() * spanX;
+
+    // Full vertical exploration across bottom decor zone, mid water, and upper sunlit layer!
+    const band = Math.random();
     let ty: number;
-    if (Math.random() < 0.65) {
-      const goHigh = sim.pos.y < (minY + maxY) * 0.5 ? Math.random() < 0.75 : Math.random() < 0.25;
-      ty = goHigh
-        ? minY + spanY * (0.58 + Math.random() * 0.42)
-        : minY + spanY * (Math.random() * 0.42);
+    if (band < 0.34) {
+      ty = minY + Math.random() * (spanY * 0.32);
+    } else if (band < 0.68) {
+      ty = minY + spanY * (0.64 + Math.random() * 0.36);
     } else {
-      ty = minY + Math.random() * spanY;
+      ty = fromY < (minY + maxY) * 0.5 ? minY + spanY * (0.5 + Math.random() * 0.45) : minY + spanY * (Math.random() * 0.45);
     }
     const tz = minZ + Math.random() * (maxZ - minZ);
-    sim.target.set(
+    out.set(
       THREE.MathUtils.clamp(tx, minX, maxX),
       THREE.MathUtils.clamp(ty, minY, maxY),
       THREE.MathUtils.clamp(tz, minZ, maxZ)
     );
-    sim.wanderTimer = 3.8 + Math.random() * 4.2;
+  };
+
+  const getSpeciesSchoolTarget = (sim: SimFish, dt: number): THREE.Vector3 => {
+    let entry = speciesSchoolWaypoints.get(sim.data.speciesId);
+    if (!entry) {
+      entry = { target: new THREE.Vector3(), timer: 0 };
+      pickFullSweepPoint(sim.pos.x, sim.pos.y, entry.target);
+      entry.timer = 7.5 + Math.random() * 4.5;
+      speciesSchoolWaypoints.set(sim.data.speciesId, entry);
+    }
+    entry.timer -= dt;
+    if (entry.timer <= 0 || sim.pos.distanceTo(entry.target) < 4.5) {
+      pickFullSweepPoint(sim.pos.x, sim.pos.y, entry.target);
+      entry.timer = 7.5 + Math.random() * 4.5;
+    }
+    return entry.target;
+  };
+
+  const pickTarget = (sim: SimFish) => {
+    pickFullSweepPoint(sim.pos.x, sim.pos.y, sim.target);
+    sim.wanderTimer = 5.5 + Math.random() * 5.2;
   };
 
   function createTagEl(): HTMLDivElement {
@@ -1352,16 +1378,17 @@ export function createAquarium3D(
     btn.style.transform = 'translate(-50%, 10px)';
     btn.style.pointerEvents = 'auto';
     btn.style.cursor = 'pointer';
-    btn.style.padding = '2px 8px';
+    btn.style.padding = '3px 9px';
     btn.style.borderRadius = '999px';
     btn.style.fontFamily = '"JetBrains Mono", monospace';
     btn.style.fontSize = '11px';
-    btn.style.fontWeight = '700';
+    btn.style.fontWeight = '800';
     btn.style.color = '#fefce8';
-    btn.style.backgroundColor = 'rgba(6, 24, 38, 0.9)';
-    btn.style.border = `1.5px solid ${r.color}`;
+    btn.style.backgroundColor = 'rgba(6, 24, 38, 0.94)';
+    btn.style.border = `2px solid ${r.color}`;
+    btn.style.boxShadow = `0 0 12px ${r.color}88`;
     btn.style.whiteSpace = 'nowrap';
-    btn.textContent = formatCoins(egg.value);
+    btn.textContent = `🥚 ${formatCoins(egg.value)}`;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.onEggClick(egg.uid);
@@ -1577,46 +1604,58 @@ export function createAquarium3D(
       const sp = getSpeciesById(egg.speciesId);
       const r = RARITIES[sp.rarity];
       const group = new THREE.Group();
-      const ex = (egg.x - 0.5) * (BOUNDS.maxX * 1.8);
-      const ey = 3.2 + (1 - egg.y) * Math.max(8, BOUNDS.maxY - 6.0);
-      const ez = 0.2 + egg.z * 5.0;
+      const ex = (egg.x - 0.5) * (BOUNDS.maxX * 1.78);
+      const ey = 3.8 + (1 - egg.y) * Math.max(10, BOUNDS.maxY - 8.5);
+      const ez = 1.0 + egg.z * 5.0;
       group.position.set(ex, ey, ez);
 
-      const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.62, 18, 16),
-        new THREE.MeshPhysicalMaterial({
-          color: '#e6f9ff',
-          transparent: true,
-          opacity: 0.72,
-          roughness: 0.08,
-          clearcoat: 1.0,
-          emissive: r.color,
-          emissiveIntensity: 0.28,
-          depthWrite: false,
-        })
-      );
-      shell.scale.set(0.92, 1.12, 0.92);
+      const shellMat = new THREE.MeshPhysicalMaterial({
+        color: '#f0fcff',
+        transparent: true,
+        opacity: 0.8,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        emissive: r.color,
+        emissiveIntensity: 0.55,
+        depthWrite: false,
+      });
+      const yolkMat = new THREE.MeshStandardMaterial({
+        color: sp.primaryColor,
+        emissive: r.color,
+        emissiveIntensity: 1.35,
+        roughness: 0.22,
+      });
+
+      // Main vivid egg + 3 satellite eggs forming a clearly visible floating egg cluster in the water!
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 16), shellMat);
+      shell.scale.set(0.9, 1.14, 0.9);
       group.add(shell);
 
-      const yolk = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28, 14, 12),
-        new THREE.MeshStandardMaterial({
-          color: sp.primaryColor,
-          emissive: sp.primaryColor,
-          emissiveIntensity: 0.95,
-          roughness: 0.3,
-        })
-      );
+      const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), yolkMat);
       group.add(yolk);
 
+      const offsets = [
+        [0.72, -0.45, 0.35, 0.44],
+        [-0.68, -0.35, 0.42, 0.38],
+        [0.15, 0.78, -0.32, 0.36],
+      ];
+      for (const [ox, oy, oz, rad] of offsets) {
+        const sub = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 10), shellMat);
+        sub.position.set(ox, oy, oz);
+        sub.scale.set(0.92, 1.12, 0.92);
+        const subYolk = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.48, 8, 8), yolkMat);
+        subYolk.position.set(ox, oy, oz);
+        group.add(sub, subYolk);
+      }
+
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.94, 0.055, 8, 28),
-        new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: 0.85 })
+        new THREE.TorusGeometry(1.48, 0.09, 10, 32),
+        new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: 0.95 })
       );
       group.add(ring);
 
       const hitMesh = new THREE.Mesh(hitSphereGeo, invisibleMat);
-      hitMesh.scale.setScalar(1.3);
+      hitMesh.scale.setScalar(2.0);
       hitMesh.position.copy(group.position);
       hitMesh.userData = { eggUid: egg.uid };
       eggHitGroup.add(hitMesh);
@@ -1861,13 +1900,12 @@ export function createAquarium3D(
   resizeObserver.observe(container);
 
   function clampPan() {
-    // When zoomed out near or past fit distance, keep the tank centered cleanly on screen!
-    const zoomFrac = THREE.MathUtils.clamp((defaultZ - camera.position.z) / Math.max(1, defaultZ - controls.minDistance), 0, 1);
-    const panLimitX = Math.max(0, (BOUNDS.maxX - 3.5) * zoomFrac);
-    const centerY = BOUNDS.maxY * 0.52;
-    const panLimitY = Math.max(0, (BOUNDS.maxY * 0.38) * zoomFrac);
+    // Allow FREE panning in every direction — including all the way down to bottom decor & past edges!
+    const panLimitX = BOUNDS.maxX * 1.65 + 22;
+    const minPanY = -4.0;
+    const maxPanY = BOUNDS.maxY + 14.0;
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -panLimitX, panLimitX);
-    controls.target.y = THREE.MathUtils.clamp(controls.target.y, centerY - panLimitY, centerY + panLimitY);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, minPanY, maxPanY);
     controls.target.z = 0;
     camera.position.x = controls.target.x;
     camera.position.y = controls.target.y;
@@ -2136,24 +2174,27 @@ export function createAquarium3D(
         }
       }
 
-      // 3. Predator threat check for ALL non-shark species — fast sharks/dolphins/marlins trigger lively scatters!
-      if (!seekingFood && !huntingPrey && !sp.isShark && cachedFishArray.length > 1) {
-        let threatDist = 14.5 + (1 - sim.boldness) * 5.5;
+      // 3. Predator threat check for peaceful species — ONLY real-life wild predators trigger scatters!
+      const isWildPred = isWildPredatorSpecies(sp);
+      if (!seekingFood && !huntingPrey && !isWildPred && cachedFishArray.length > 1) {
+        let threatDist = 13.5 + (1 - sim.boldness) * 5.0;
         for (let j = 0; j < cachedFishArray.length; j++) {
           const other = cachedFishArray[j];
           if (other === sim) continue;
           const osp = getSpeciesById(other.data.speciesId);
-          const isFastHunter = osp.isShark || (osp.swimSpeed >= 7.5 && other.socialMode === 'chase');
-          if (!isFastHunter) continue;
+          if (!isWildPredatorSpecies(osp)) continue;
           const d = sim.pos.distanceTo(other.pos);
-          if (d < threatDist) {
+          if (d < threatDist && (osp.isShark || other.socialMode === 'chase')) {
             threatDist = d;
             threatShark = other;
           }
         }
       }
 
-      // 4. Smart Ecosystem AI: lively wide roaming, high-speed predator/dolphin patrol chases, flee, schooling, pairs, group fights!
+      // 4. Smart Ecosystem AI:
+      // - Default wide corner-to-corner roaming across the FULL aquarium!
+      // - Same-species schooling smoothly glides along shared sweeping waypoints.
+      // - Only real-life wild predators chase, patrol in packs, or skirmish.
       if (!seekingFood && !huntingPrey) {
         if (threatShark) {
           sim.socialMode = 'flee';
@@ -2164,15 +2205,15 @@ export function createAquarium3D(
           _v2.normalize();
           const jink = Math.sin(elapsed * 5.6 + fIdx * 1.9) * 0.44;
           _v3.set(
-            sim.pos.x + (_v2.x - _v2.z * jink) * 13.5,
+            sim.pos.x + (_v2.x - _v2.z * jink) * 15.0,
             sim.pos.y + (_v2.y + 0.14) * 9.0,
             sim.pos.z + (_v2.z + _v2.x * jink) * 8.5
           );
-          _v3.x = THREE.MathUtils.clamp(_v3.x, BOUNDS.minX + 1.8, BOUNDS.maxX - 1.8);
+          _v3.x = THREE.MathUtils.clamp(_v3.x, BOUNDS.minX + 1.6, BOUNDS.maxX - 1.6);
           _v3.y = THREE.MathUtils.clamp(_v3.y, BOUNDS.minY + 1.2, BOUNDS.maxY - 1.2);
           _v3.z = THREE.MathUtils.clamp(_v3.z, BOUNDS.minZ + 1.2, BOUNDS.maxZ - 1.2);
           desiredTarget = _v3;
-          speedMult = sim.baseSpeedScale * 1.78;
+          speedMult = sim.baseSpeedScale * 1.8;
         } else if (sim.socialMode === 'rest' && sim.restTimer > 0) {
           desiredAnimState = 'rest';
           speedMult = 0.28;
@@ -2182,61 +2223,57 @@ export function createAquarium3D(
             sim.partnerUid = null;
             const roll = Math.random();
             let sameSpNeighbor: SimFish | null = null;
-            let squadMate: SimFish | null = null;
-            let rivalFish: SimFish | null = null;
+            let preyLikeTarget: SimFish | null = null;
             for (let j = 0; j < cachedFishArray.length; j++) {
               const cand = cachedFishArray[j];
               if (cand === sim) continue;
+              const csp = getSpeciesById(cand.data.speciesId);
               if (!sameSpNeighbor && cand.data.speciesId === sim.data.speciesId) sameSpNeighbor = cand;
-              if (!squadMate && cand.squadId === sim.squadId) squadMate = cand;
-              if (!rivalFish && cand.squadId !== sim.squadId) rivalFish = cand;
+              if (!preyLikeTarget && !isWildPredatorSpecies(csp)) preyLikeTarget = cand;
             }
-            if (!rivalFish) {
-              rivalFish = cachedFishArray.find((c) => c !== sim) ?? null;
-            }
-
-            if (Math.random() < 0.26) {
-              const numSquads = Math.max(2, Math.min(5, Math.ceil(cachedFishArray.length / 2.5)));
-              sim.squadId = Math.floor(Math.random() * numSquads);
+            if (!preyLikeTarget) {
+              preyLikeTarget = cachedFishArray.find((c) => c !== sim) ?? null;
             }
 
-            // Sharks, dolphins, marlin & fast hunters perform dramatic patrol chases even when well-fed!
-            // (Real HP damage strictly stays gated by hunger < 55 via onSharkAttack above!)
-            const isFastSwimmer = sp.isShark || sp.swimSpeed >= 7.5;
-            if (isFastSwimmer && rivalFish && roll < 0.42) {
-              sim.socialMode = 'chase';
-              sim.partnerUid = rivalFish.data.uid;
-              sim.socialTimer = 3.2 + Math.random() * 2.4;
-            } else if (sim.restCooldown <= 0 && roll < 0.05 && !isFastSwimmer) {
-              sim.socialMode = 'rest';
-              sim.restTimer = 1.6 + Math.random() * 1.4;
-              sim.restCooldown = 22 + Math.random() * 18;
-              sim.socialTimer = sim.restTimer;
-            } else if (sameSpNeighbor && roll < 0.20) {
-              sim.socialMode = 'pair';
-              sim.partnerUid = sameSpNeighbor.data.uid;
-              sim.socialTimer = 4.6 + Math.random() * 3.8;
-            } else if (squadMate && roll < 0.34) {
-              sim.socialMode = 'school';
-              sim.partnerUid = squadMate.data.uid;
-              sim.socialTimer = 4.8 + Math.random() * 3.8;
-            } else if (rivalFish && roll < 0.46) {
-              sim.socialMode = 'chase';
-              sim.partnerUid = rivalFish.data.uid;
-              sim.socialTimer = 2.8 + Math.random() * 1.9;
-            } else if (rivalFish && roll < 0.54) {
-              sim.socialMode = 'group_fight';
-              sim.partnerUid = rivalFish.data.uid;
-              sim.socialTimer = 2.8 + Math.random() * 1.8;
-              if (squadMate && Math.random() < 0.55 && squadMate.socialMode !== 'flee') {
-                squadMate.socialMode = 'group_fight';
-                squadMate.partnerUid = rivalFish.data.uid;
-                squadMate.socialTimer = 2.6;
+            if (isWildPred) {
+              // Real wild predators roam widely, occasionally cruise in a same-species pack, and chase prey!
+              if (preyLikeTarget && roll < 0.34) {
+                sim.socialMode = 'chase';
+                sim.partnerUid = preyLikeTarget.data.uid;
+                sim.socialTimer = 3.6 + Math.random() * 2.8;
+              } else if (sameSpNeighbor && roll < 0.54) {
+                sim.socialMode = 'school';
+                sim.partnerUid = sameSpNeighbor.data.uid;
+                sim.socialTimer = 6.5 + Math.random() * 4.5;
+              } else if (preyLikeTarget && roll < 0.62) {
+                sim.socialMode = 'group_fight';
+                sim.partnerUid = preyLikeTarget.data.uid;
+                sim.socialTimer = 2.6 + Math.random() * 1.8;
+              } else {
+                sim.socialMode = 'wander';
+                sim.socialTimer = 6.0 + Math.random() * 4.8;
+                pickTarget(sim);
               }
             } else {
-              sim.socialMode = 'wander';
-              sim.socialTimer = 4.2 + Math.random() * 4.2;
-              pickTarget(sim);
+              // Peaceful fish explore the FULL aquarium independently, occasionally schooling with their own species or pairing!
+              if (sim.restCooldown <= 0 && roll < 0.04) {
+                sim.socialMode = 'rest';
+                sim.restTimer = 1.6 + Math.random() * 1.5;
+                sim.restCooldown = 26 + Math.random() * 18;
+                sim.socialTimer = sim.restTimer;
+              } else if (sameSpNeighbor && roll < 0.28) {
+                sim.socialMode = 'school';
+                sim.partnerUid = sameSpNeighbor.data.uid;
+                sim.socialTimer = 7.0 + Math.random() * 4.8;
+              } else if (sameSpNeighbor && roll < 0.38) {
+                sim.socialMode = 'pair';
+                sim.partnerUid = sameSpNeighbor.data.uid;
+                sim.socialTimer = 5.2 + Math.random() * 3.8;
+              } else {
+                sim.socialMode = 'wander';
+                sim.socialTimer = 6.4 + Math.random() * 5.2;
+                pickTarget(sim);
+              }
             }
           }
 
@@ -2245,42 +2282,46 @@ export function createAquarium3D(
             const isFollower = sim.data.uid > partner.data.uid;
             if (isFollower) {
               const orbit = elapsed * 0.85 + fIdx;
-              const sep = Math.max(1.7, sp.scale * 0.82 + getSpeciesById(partner.data.speciesId).scale * 0.68);
+              const sep = Math.max(1.8, sp.scale * 0.85 + getSpeciesById(partner.data.speciesId).scale * 0.72);
               _v3.set(
-                partner.pos.x + Math.cos(orbit) * sep * 0.82,
-                partner.pos.y + Math.sin(orbit * 1.15) * 0.45,
-                partner.pos.z + Math.sin(orbit) * 0.9
+                partner.pos.x + Math.cos(orbit) * sep * 0.9,
+                partner.pos.y + Math.sin(orbit * 1.15) * 0.5,
+                partner.pos.z + Math.sin(orbit) * 0.95
               );
               desiredTarget = _v3;
-              speedMult = sim.baseSpeedScale * 1.1;
+              speedMult = sim.baseSpeedScale * 1.12;
             } else {
-              speedMult = sim.baseSpeedScale * 1.04;
+              speedMult = sim.baseSpeedScale * 1.06;
             }
             if (sim.pos.distanceTo(partner.pos) < 3.4 && sim.heartCooldown <= 0) {
-              sim.heartCooldown = 6.0 + Math.random() * 4.5;
+              sim.heartCooldown = 6.5 + Math.random() * 5.0;
               _v2.copy(sim.pos).lerp(partner.pos, 0.5);
               emitBurst3D(_v2, '#f472b6', 3);
             }
-          } else if (partner && sim.socialMode === 'school') {
-            const isFollower = sim.data.uid > partner.data.uid;
-            if (isFollower) {
-              speedMult = sim.baseSpeedScale * 1.12;
-            } else {
-              speedMult = sim.baseSpeedScale * 1.08;
-            }
+          } else if (sim.socialMode === 'school') {
+            // Entire same-species school glides smoothly toward a shared sweeping outer-edge waypoint!
+            const schoolPt = getSpeciesSchoolTarget(sim, dt);
+            const spreadIdx = (fIdx % 7) - 3;
+            _v3.set(
+              THREE.MathUtils.clamp(schoolPt.x + spreadIdx * 1.35, BOUNDS.minX + 1.6, BOUNDS.maxX - 1.6),
+              THREE.MathUtils.clamp(schoolPt.y + ((fIdx % 3) - 1) * 1.4, BOUNDS.minY + 1.6, BOUNDS.maxY - 1.6),
+              THREE.MathUtils.clamp(schoolPt.z + Math.sin(fIdx * 1.7) * 1.8, BOUNDS.minZ + 1.4, BOUNDS.maxZ - 1.4)
+            );
+            desiredTarget = _v3;
+            speedMult = sim.baseSpeedScale * 1.15;
           } else if (partner && sim.socialMode === 'chase') {
-            // Smart velocity-lead interception for realistic high-speed shark/dolphin/marlin patrol chases!
+            // Smart velocity-lead interception for real wild predator chases!
             const pd = sim.pos.distanceTo(partner.pos);
             const leadT = THREE.MathUtils.clamp(pd / Math.max(4, sp.swimSpeed * 1.45), 0.1, 0.55);
             _v3.copy(partner.pos).addScaledVector(partner.vel, leadT);
             desiredTarget = _v3;
-            speedMult = sim.baseSpeedScale * (pd < 8 ? 1.68 : 1.44);
+            speedMult = sim.baseSpeedScale * (pd < 8 ? 1.72 : 1.48);
             desiredAnimState = 'chase';
-            if (pd < 2.6 && sim.sparBurstCooldown <= 0) {
-              sim.sparBurstCooldown = 2.4;
+            if (pd < 2.8 && sim.sparBurstCooldown <= 0) {
+              sim.sparBurstCooldown = 2.6;
               emitBurst3D(partner.pos, '#bae6fd', 4);
               sim.socialMode = 'wander';
-              sim.socialTimer = 2.8 + Math.random() * 2.2;
+              sim.socialTimer = 4.2 + Math.random() * 3.0;
               pickTarget(sim);
             }
           } else if (partner && (sim.socialMode === 'spar' || sim.socialMode === 'group_fight')) {
@@ -2385,22 +2426,19 @@ export function createAquarium3D(
         } else if (
           !seekingFood &&
           !huntingPrey &&
-          !sp.isShark &&
-          !osp.isShark &&
+          sim.socialMode === 'school' &&
           dSq < schoolRadius * schoolRadius &&
-          (other.data.speciesId === sim.data.speciesId || other.squadId === sim.squadId)
+          other.data.speciesId === sim.data.speciesId
         ) {
-          // Boids alignment + cohesion with same-species or squad mates!
+          // Boids alignment + light cohesion STRICTLY for same-species schooling (prevents clumping in center!)
           _alignVec.add(other.vel);
           alignCount++;
-          if (sim.socialMode === 'school') {
-            _cohesionVec.add(other.pos);
-            cohCount++;
-          }
+          _cohesionVec.add(other.pos);
+          cohCount++;
         }
 
         // Non-shark subtle deference around larger fish even when shark isn't actively attacking
-        if (!sp.isShark && osp.scale > sp.scale * 1.55 && dSq < 18.0 && dSq > minSep * minSep && !seekingFood) {
+        if (!isWildPred && osp.scale > sp.scale * 1.55 && dSq < 18.0 && dSq > minSep * minSep && !seekingFood) {
           const d = Math.sqrt(dSq);
           const fear = ((4.2 - Math.min(4.2, d)) / 4.2) * (1.1 - sim.boldness) * 1.9;
           _sepVec.x += (dx / d) * fear;
@@ -2409,17 +2447,16 @@ export function createAquarium3D(
         }
       }
 
-      _v1.addScaledVector(_sepVec, 2.05);
-      if (alignCount > 0 && sim.socialMode !== 'rest') {
+      _v1.addScaledVector(_sepVec, 2.15);
+      if (alignCount > 0 && sim.socialMode === 'school') {
         _alignVec.divideScalar(alignCount);
-        const alignW = (sim.socialMode === 'school' ? 0.52 : 0.24) * sim.schooling;
-        _v1.lerp(_alignVec, alignW);
+        _v1.lerp(_alignVec, 0.36 * sim.schooling);
       }
       if (cohCount > 0 && sim.socialMode === 'school') {
         _cohesionVec.divideScalar(cohCount).sub(sim.pos);
         const cLen = _cohesionVec.length();
-        if (cLen > 2.4) {
-          _cohesionVec.divideScalar(cLen).multiplyScalar(sp.swimSpeed * 0.42 * sim.schooling);
+        if (cLen > 3.6) {
+          _cohesionVec.divideScalar(cLen).multiplyScalar(sp.swimSpeed * 0.24 * sim.schooling);
           _v1.add(_cohesionVec);
         }
       }
@@ -2647,12 +2684,12 @@ export function createAquarium3D(
       tankLedRight.position.set(halfWidth * 0.68, maxY - 1.5, 0.2);
       syncDecorations(lastActiveDecorIds, lastDecorTransforms);
       defaultZ = computeFitDistance(width, height);
-      controls.maxDistance = Math.max(defaultZ * 2.2, 220);
+      controls.maxDistance = Math.max(defaultZ * 2.8, 340);
       if (camera.position.z > controls.maxDistance) {
         camera.position.z = defaultZ;
       }
-      controls.target.y = BOUNDS.maxY * 0.52;
-      camera.position.y = BOUNDS.maxY * 0.52;
+      controls.target.y = BOUNDS.maxY * 0.44;
+      camera.position.y = BOUNDS.maxY * 0.44;
       controls.update();
     },
     dropFoodAt(foodId, x = (Math.random() - 0.5) * 14, y = BOUNDS.maxY - 0.4) {
@@ -2668,8 +2705,8 @@ export function createAquarium3D(
     },
     resetCamera() {
       defaultZ = computeFitDistance(width, height);
-      controls.target.set(0, BOUNDS.maxY * 0.52, 0);
-      camera.position.set(0, BOUNDS.maxY * 0.52, defaultZ);
+      controls.target.set(0, BOUNDS.maxY * 0.44, 0);
+      camera.position.set(0, BOUNDS.maxY * 0.44, defaultZ);
       controls.update();
     },
     dispose() {
