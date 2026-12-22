@@ -241,12 +241,20 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
   }
 
-  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & 15% gold drop
+  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & exact gold odds
   assert.equal(getCaseById('starter_case').price, 640);
   assert.equal(getCaseById('predator_case').price, 2000);
-  assert.equal(getCaseById('apex_case').price, 5000);
-  assert.equal(getCaseById('golden_case').price, 12000);
-  assert.equal(getCaseById('golden_case').odds.gold, 15);
+  assert.equal(getCaseById('apex_case').price, 6000);
+  assert.equal(getCaseById('golden_case').price, 15000);
+  assert.equal(getCaseById('starter_case').odds.gold, 10);
+  assert.equal(getCaseById('predator_case').odds.gold, 10);
+  assert.equal(getCaseById('apex_case').odds.gold, 10);
+  assert.equal(getCaseById('food_case_basic').odds.gold, 10);
+  assert.equal(getCaseById('food_case_royal').odds.gold, 10);
+  assert.equal(getCaseById('golden_case').odds.gold, 5);
+  assert.equal(getCaseById('golden_case').ultraDropId, 'sovereign_leviathan_king');
+  assert.equal(getCaseById('golden_case').ultraDropChance, 0.01);
+  assert.ok(getSpeciesById('sovereign_leviathan_king').sellPrice > 100000);
   assert.equal(getCaseById('golden_case').accentColor, '#facc15');
   assert.ok(getCaseById('golden_case').price > getCaseById('apex_case').price);
   assert.ok(getCaseById('apex_case').price > getCaseById('predator_case').price);
@@ -255,6 +263,19 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   assert.equal(getCaseById('food_case_royal').price, 760);
   for (const c of CASE_CATALOG) {
     assert.ok(c.dropPool.length > 0, `case ${c.id} has empty dropPool`);
+    if (c.kind === 'fish') {
+      const species = c.dropPool.map((id) => getSpeciesById(id));
+      assert.ok(species.some((s) => s.rarity === 'common'), `case ${c.id} missing blue common fish`);
+      assert.ok(species.some((s) => s.rarity === 'rare'), `case ${c.id} missing rare fish`);
+      assert.ok(species.some((s) => s.rarity === 'epic'), `case ${c.id} missing epic fish`);
+      assert.ok(species.some((s) => s.rarity === 'gold'), `case ${c.id} missing gold fish`);
+      const reds = species.filter((s) => s.rarity === 'legendary');
+      assert.ok(reds.length > 0, `case ${c.id} missing red legendary fish`);
+      assert.ok(
+        reds.every((s) => s.sellPrice > c.price),
+        `case ${c.id} has legendary cheaper than case price`
+      );
+    }
   }
 });
 

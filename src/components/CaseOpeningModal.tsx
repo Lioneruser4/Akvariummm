@@ -146,7 +146,10 @@ export function CaseOpeningModal({
                   ? t.wheelSpinning
                   : `${winnerRarity.csLabel} · ${winnerRarity.label}`}
                 {' · '}
-                <span className="text-emerald-300 font-semibold">Min. %50 Değer</span>
+                <span className="text-amber-300 font-semibold">
+                  Sarı %{caseDef.odds.gold}
+                  {caseDef.ultraDropChance ? ` · Kral %${Math.round(caseDef.ultraDropChance * 100)}` : ''}
+                </span>
               </p>
             </div>
           </div>

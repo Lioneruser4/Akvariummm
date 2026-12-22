@@ -84,23 +84,19 @@ export function rollRarity(odds: CaseOdds, rng: () => number = Math.random): Rar
 }
 
 export function getEligibleFishForCase(caseDef: CaseDefinition): FishSpecies[] {
-  const minSell = Math.ceil(caseDef.price * (caseDef.minValueRatio ?? 0.5));
   const pool = caseDef.dropPool
     .map((id) => getSpeciesById(id))
-    .filter((species) => species.sellPrice >= minSell);
+    .filter((species, idx, arr) => arr.findIndex((x) => x.id === species.id) === idx);
   if (pool.length > 0) return pool;
-  const catalogEligible = FISH_CATALOG.filter((s) => s.sellPrice >= minSell);
-  return catalogEligible.length > 0 ? catalogEligible : [FISH_CATALOG[FISH_CATALOG.length - 1]];
+  return FISH_CATALOG;
 }
 
 export function getEligibleFoodForCase(caseDef: CaseDefinition): FoodDefinition[] {
-  const minPack = Math.ceil(caseDef.price * (caseDef.minValueRatio ?? 0.5));
   const pool = caseDef.dropPool
     .map((id) => getFoodById(id))
-    .filter((food) => food.packPrice >= minPack);
+    .filter((food, idx, arr) => arr.findIndex((x) => x.id === food.id) === idx);
   if (pool.length > 0) return pool;
-  const catalogEligible = FOOD_CATALOG.filter((f) => f.packPrice >= minPack);
-  return catalogEligible.length > 0 ? catalogEligible : [FOOD_CATALOG[FOOD_CATALOG.length - 1]];
+  return FOOD_CATALOG;
 }
 
 export function getCaseMinReturnValue(caseDef: CaseDefinition): number {
@@ -112,6 +108,31 @@ export function getCaseMinReturnValue(caseDef: CaseDefinition): number {
   return Math.min(...list.map((s) => s.sellPrice));
 }
 
+function pickRarityWeightedFish(
+  list: FishSpecies[],
+  rarity: RarityId,
+  rng: () => number
+): FishSpecies {
+  const weights = list.map((sp) => {
+    const price = Math.max(100, sp.sellPrice);
+    if (rarity === 'gold' || rarity === 'legendary') {
+      // More expensive fish are rarer, and sharks/predators are rarer than peaceful whales/fish of similar price!
+      const priceFactor = 1 / Math.pow(price, 1.9);
+      const sharkFactor = sp.isShark ? 0.42 : 1.0;
+      return priceFactor * sharkFactor;
+    }
+    return 1 / Math.pow(price, 0.85);
+  });
+  const total = weights.reduce((s, w) => s + w, 0);
+  const roll = Math.min(0.999999, Math.max(0, rng())) * total;
+  let acc = 0;
+  for (let i = 0; i < list.length; i++) {
+    acc += weights[i];
+    if (roll < acc) return list[i];
+  }
+  return list[0];
+}
+
 function pickValueBalancedWeighted<T>(
   list: T[],
   getPrice: (item: T) => number,
@@ -121,11 +142,10 @@ function pickValueBalancedWeighted<T>(
   const weights = list.map((item) => {
     const val = Math.max(10, getPrice(item));
     const ratio = val / Math.max(1, casePrice);
-    // Items at/below case price recover ~50%-100% cleanly; items ABOVE case price drop off steeply!
     if (ratio <= 1.0) {
-      return 1 / Math.pow(Math.max(0.45, ratio), 1.6);
+      return 1 / Math.pow(Math.max(0.25, ratio), 1.15);
     }
-    return 1 / (Math.pow(ratio, 3.8) * 3.5);
+    return 1 / (Math.pow(ratio, 2.5) * 2.2);
   });
   const total = weights.reduce((s, w) => s + w, 0);
   const roll = Math.min(0.999999, Math.max(0, rng())) * total;
@@ -140,14 +160,16 @@ function pickValueBalancedWeighted<T>(
 export function pickSpeciesForRarity(
   caseDef: CaseDefinition,
   rarity: RarityId,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  excludeId?: string
 ): FishSpecies {
-  const eligible = getEligibleFishForCase(caseDef);
+  const eligible = getEligibleFishForCase(caseDef).filter((s) => !excludeId || s.id !== excludeId);
   const pool = eligible.filter((species) => species.rarity === rarity);
   if (pool.length > 0) {
-    return pickValueBalancedWeighted(pool, (s) => s.sellPrice, caseDef.price, rng);
+    return pickRarityWeightedFish(pool, rarity, rng);
   }
-  return pickValueBalancedWeighted(eligible, (s) => s.sellPrice, caseDef.price, rng);
+  const fallbackPool = eligible.length > 0 ? eligible : getEligibleFishForCase(caseDef);
+  return pickRarityWeightedFish(fallbackPool, rarity, rng);
 }
 
 export function pickFoodForRarity(
@@ -163,14 +185,42 @@ export function pickFoodForRarity(
   return pickValueBalancedWeighted(eligible, (f) => f.packPrice, caseDef.price, rng);
 }
 
+function rollFishOutcome(
+  caseDef: CaseDefinition,
+  rng: () => number,
+  isTeaserStrip = false
+): FishSpecies {
+  const ultraId = caseDef.ultraDropId;
+  const ultraChance = caseDef.ultraDropChance ?? 0;
+
+  if (ultraId && ultraChance > 0) {
+    const r0 = Math.min(0.999999, Math.max(0, rng()));
+    // Exact overall probability for ultraDrop (e.g., 1% inside golden_case)
+    const threshold = isTeaserStrip ? ultraChance * 2.2 : ultraChance;
+    if (r0 < threshold) {
+      return getSpeciesById(ultraId);
+    }
+    // Re-scale remaining odds so total gold = caseDef.odds.gold EXACTLY (e.g., 1% ultra + 4% other gold = 5%)
+    const adjustedOdds: CaseOdds = {
+      ...caseDef.odds,
+      gold: Math.max(0, caseDef.odds.gold - ultraChance * 100),
+    };
+    const r = rollRarity(adjustedOdds, rng);
+    return pickSpeciesForRarity(caseDef, r, rng, ultraId);
+  }
+
+  const r = rollRarity(caseDef.odds, rng);
+  return pickSpeciesForRarity(caseDef, r, rng);
+}
+
 export function createCaseOpening(
   caseId: string,
   rng: () => number = Math.random
 ): CaseOpeningResult {
   const caseDef = getCaseById(caseId);
-  const winnerRarity = rollRarity(caseDef.odds, rng);
 
   if (caseDef.kind === 'food') {
+    const winnerRarity = rollRarity(caseDef.odds, rng);
     const winnerFood = pickFoodForRarity(caseDef, winnerRarity, rng);
     const strip: RouletteItem[] = [];
     for (let i = 0; i < ROULETTE_LENGTH; i++) {
@@ -204,7 +254,7 @@ export function createCaseOpening(
     };
   }
 
-  const winnerSpecies = pickSpeciesForRarity(caseDef, winnerRarity, rng);
+  const winnerSpecies = rollFishOutcome(caseDef, rng, false);
   const strip: RouletteItem[] = [];
   for (let i = 0; i < ROULETTE_LENGTH; i++) {
     if (i === ROULETTE_WINNER_INDEX) {
@@ -215,8 +265,7 @@ export function createCaseOpening(
         rarity: winnerSpecies.rarity,
       });
     } else {
-      const r = rollRarity(caseDef.odds, rng);
-      const sp = pickSpeciesForRarity(caseDef, r, rng);
+      const sp = rollFishOutcome(caseDef, rng, true);
       strip.push({
         key: `slot_${i}_${sp.id}`,
         itemId: sp.id,
@@ -1017,8 +1066,8 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       const r = raw as Record<string, unknown>;
       if (typeof r.x === 'number' && typeof r.z === 'number' && Number.isFinite(r.x) && Number.isFinite(r.z)) {
         decorTransforms[id] = {
-          x: Math.max(-28, Math.min(28, r.x)),
-          z: Math.max(-4.5, Math.min(3.5, r.z)),
+          x: Math.max(-34, Math.min(34, r.x)),
+          z: Math.max(-8, Math.min(6, r.z)),
           rotY: typeof r.rotY === 'number' && Number.isFinite(r.rotY) ? r.rotY : 0,
         };
       }

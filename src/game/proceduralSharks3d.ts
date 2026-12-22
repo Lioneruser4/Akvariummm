@@ -1406,6 +1406,398 @@ export function buildProceduralApexRig(
     tip.position.set(0, -0.015, -1.12);
     midTailPivot.add(whip, tip);
     bodyPivot.add(midTailPivot);
+  } else if (pattern === 'narwhal_ivory') {
+    const skinMat = new THREE.MeshPhysicalMaterial({
+      color: '#cbd5e1',
+      bumpMap: skinBump,
+      bumpScale: 0.003,
+      roughness: 0.16,
+      metalness: 0.12,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.08,
+      iridescence: 0.25,
+    });
+    const mottleMat = new THREE.MeshPhysicalMaterial({
+      color: '#475569',
+      roughness: 0.24,
+      clearcoat: 0.78,
+    });
+    const tuskMat = new THREE.MeshPhysicalMaterial({
+      color: '#fef3c7',
+      emissive: '#fbbf24',
+      emissiveIntensity: 0.16,
+      roughness: 0.14,
+      metalness: 0.22,
+      clearcoat: 1.0,
+    });
+
+    const hull = new THREE.Mesh(createStreamlinedBodyGeo(1.02, 0.21, 0.96, 20, 16), skinMat);
+    bodyPivot.add(hull);
+    const back = new THREE.Mesh(createStreamlinedBodyGeo(0.76, 0.17, 0.48, 12, 10), mottleMat);
+    back.position.set(0, 0.085, -0.02);
+    bodyPivot.add(back);
+
+    // Iconic spiraling ivory narwhal tusk!
+    const tuskGeo = new THREE.ConeGeometry(0.028, 0.72, 10);
+    tuskGeo.rotateX(Math.PI / 2);
+    const tusk = new THREE.Mesh(tuskGeo, tuskMat);
+    tusk.position.set(0, 0.015, 0.8);
+    headPivot.add(tusk);
+    for (let i = 0; i < 6; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.024 - i * 0.003, 0.005, 5, 10), tuskMat);
+      ring.position.set(0, 0.015, 0.5 + i * 0.09);
+      ring.rotation.z = i * 0.7;
+      headPivot.add(ring);
+    }
+
+    const le = buildRealisticEye(0.02, '#0f172a', pupilMat, corneaMat);
+    le.position.set(0.145, 0.015, 0.34);
+    const re = le.clone();
+    re.position.x = -0.145;
+    re.scale.x = -1;
+    headPivot.add(le, re);
+    bodyPivot.add(headPivot);
+
+    const pecGeo = createFinShapeGeo([[0, 0], [0.22, -0.06], [0.26, -0.15], [0.08, -0.12]], 0.022);
+    const lpm = new THREE.Mesh(pecGeo, skinMat);
+    lpm.rotation.set(Math.PI * 0.4, 0.1, -0.2);
+    leftPec.position.set(0.14, -0.09, 0.12);
+    leftPec.add(lpm);
+    const rpm = lpm.clone();
+    rpm.scale.x = -1;
+    rpm.rotation.z = 0.2;
+    rightPec.position.set(-0.14, -0.09, 0.12);
+    rightPec.add(rpm);
+    bodyPivot.add(leftPec, rightPec);
+
+    midTailPivot.position.set(0, 0, -0.34);
+    tailPivot.position.set(0, 0, -0.14);
+    const flukeGeo = createFinShapeGeo(
+      [[-0.28, -0.07], [0, 0.06], [0.28, -0.07], [0.05, -0.02], [0, -0.05], [-0.05, -0.02]],
+      0.02
+    );
+    flukeGeo.rotateX(Math.PI / 2);
+    const fluke = new THREE.Mesh(flukeGeo, mottleMat);
+    fluke.position.set(0, 0, -0.06);
+    tailPivot.add(fluke);
+    midTailPivot.add(tailPivot);
+    bodyPivot.add(midTailPivot);
+  } else if (pattern === 'beluga_arctic') {
+    const whiteMat = new THREE.MeshPhysicalMaterial({
+      color: '#f8fafc',
+      bumpMap: skinBump,
+      bumpScale: 0.002,
+      roughness: 0.14,
+      metalness: 0.08,
+      clearcoat: 0.96,
+      clearcoatRoughness: 0.06,
+      iridescence: 0.36,
+      iridescenceIOR: 1.38,
+      emissive: '#38bdf8',
+      emissiveIntensity: 0.08,
+    });
+    const hull = new THREE.Mesh(createStreamlinedBodyGeo(1.04, 0.23, 0.96, 20, 16), whiteMat);
+    bodyPivot.add(hull);
+    const melon = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), whiteMat);
+    melon.position.set(0, 0.05, 0.34);
+    melon.scale.set(0.95, 0.9, 1.05);
+    headPivot.add(melon);
+    const le = buildRealisticEye(0.021, '#38bdf8', pupilMat, corneaMat);
+    le.position.set(0.138, 0.012, 0.36);
+    const re = le.clone();
+    re.position.x = -0.138;
+    re.scale.x = -1;
+    headPivot.add(le, re);
+    bodyPivot.add(headPivot);
+
+    const pecGeo = createFinShapeGeo([[0, 0], [0.22, -0.08], [0.24, -0.17], [0.06, -0.14]], 0.022);
+    const lpm = new THREE.Mesh(pecGeo, whiteMat);
+    lpm.rotation.set(Math.PI * 0.4, 0.1, -0.2);
+    leftPec.position.set(0.14, -0.1, 0.12);
+    leftPec.add(lpm);
+    const rpm = lpm.clone();
+    rpm.scale.x = -1;
+    rpm.rotation.z = 0.2;
+    rightPec.position.set(-0.14, -0.1, 0.12);
+    rightPec.add(rpm);
+    bodyPivot.add(leftPec, rightPec);
+
+    midTailPivot.position.set(0, 0, -0.36);
+    tailPivot.position.set(0, 0, -0.14);
+    const flukeGeo = createFinShapeGeo(
+      [[-0.3, -0.08], [0, 0.06], [0.3, -0.08], [0.05, -0.02], [0, -0.05], [-0.05, -0.02]],
+      0.02
+    );
+    flukeGeo.rotateX(Math.PI / 2);
+    const fluke = new THREE.Mesh(flukeGeo, whiteMat);
+    fluke.position.set(0, 0, -0.06);
+    tailPivot.add(fluke);
+    midTailPivot.add(tailPivot);
+    bodyPivot.add(midTailPivot);
+  } else if (pattern === 'electric_eel') {
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: '#064e3b',
+      bumpMap: skinBump,
+      bumpScale: 0.005,
+      roughness: 0.16,
+      metalness: 0.35,
+      clearcoat: 0.94,
+      iridescence: 0.65,
+      emissive: '#065f46',
+      emissiveIntensity: 0.25,
+    });
+    const boltMat = new THREE.MeshPhysicalMaterial({
+      color: '#67e8f9',
+      emissive: '#22d3ee',
+      emissiveIntensity: 1.9,
+      roughness: 0.1,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const hull = new THREE.Mesh(createStreamlinedBodyGeo(0.75, 0.095, 1.05, 18, 12), bodyMat);
+    bodyPivot.add(hull);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.024, 0.56), boltMat);
+    stripe.position.set(0.078, 0, 0.02);
+    const stripe2 = stripe.clone();
+    stripe2.position.x = -0.078;
+    bodyPivot.add(stripe, stripe2);
+
+    const le = buildRealisticEye(0.02, '#22d3ee', pupilMat, corneaMat, true);
+    le.position.set(0.068, 0.025, 0.3);
+    const re = le.clone();
+    re.position.x = -0.068;
+    re.scale.x = -1;
+    headPivot.add(le, re);
+    bodyPivot.add(headPivot);
+
+    midTailPivot.position.set(0, 0, -0.34);
+    const seg2 = new THREE.Mesh(createStreamlinedBodyGeo(0.55, 0.075, 1.15, 14, 10), bodyMat);
+    seg2.position.set(0, 0, -0.22);
+    midTailPivot.add(seg2);
+    const fin = new THREE.Mesh(createFinShapeGeo([[0, -0.04], [0.58, -0.14], [0.62, -0.02], [0, 0]], 0.01), boltMat);
+    fin.rotation.y = Math.PI / 2;
+    fin.position.set(0, -0.08, -0.24);
+    midTailPivot.add(fin);
+
+    tailPivot.position.set(0, 0, -0.46);
+    const seg3 = new THREE.Mesh(createStreamlinedBodyGeo(0.42, 0.048, 1.2, 10, 8), boltMat);
+    seg3.position.set(0, 0, -0.18);
+    tailPivot.add(seg3);
+    midTailPivot.add(tailPivot);
+    bodyPivot.add(midTailPivot);
+  } else if (pattern === 'royal_nautilus') {
+    const shellMat = new THREE.MeshPhysicalMaterial({
+      color: '#f59e0b',
+      bumpMap: scaleBump,
+      bumpScale: 0.008,
+      roughness: 0.16,
+      metalness: 0.42,
+      clearcoat: 1.0,
+      iridescence: 0.78,
+      iridescenceIOR: 1.48,
+    });
+    const creamMat = new THREE.MeshPhysicalMaterial({
+      color: '#fef3c7',
+      roughness: 0.2,
+      clearcoat: 0.85,
+    });
+    const shell = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.14, 14, 24), shellMat);
+    shell.rotation.y = Math.PI / 2;
+    shell.position.set(0, 0.08, -0.05);
+    bodyPivot.add(shell);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), creamMat);
+    core.scale.set(0.62, 0.95, 1.05);
+    core.position.set(0, 0.06, -0.02);
+    bodyPivot.add(core);
+    const le = buildRealisticEye(0.042, '#facc15', pupilMat, corneaMat);
+    le.position.set(0.11, -0.04, 0.22);
+    const re = le.clone();
+    re.position.x = -0.11;
+    re.scale.x = -1;
+    headPivot.add(le, re);
+    bodyPivot.add(headPivot);
+
+    for (let i = 0; i < 8; i++) {
+      const grp = new THREE.Group();
+      const ang = ((i / 7) - 0.5) * 1.4;
+      grp.position.set(Math.sin(ang) * 0.11, -0.06 - (i % 2) * 0.04, 0.22);
+      const tMesh = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.36, 6), i % 2 === 0 ? shellMat : creamMat);
+      tMesh.rotation.x = Math.PI * 0.54;
+      tMesh.position.z = 0.16;
+      grp.add(tMesh);
+      bodyPivot.add(grp);
+      tentacleGroups.push(grp);
+    }
+  } else if (pattern === 'crystal_jelly') {
+    const bellMat = new THREE.MeshPhysicalMaterial({
+      color: '#e879f9',
+      emissive: '#a855f7',
+      emissiveIntensity: 0.72,
+      roughness: 0.06,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      iridescence: 1.0,
+      iridescenceIOR: 1.5,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const coreMat = new THREE.MeshPhysicalMaterial({
+      color: '#67e8f9',
+      emissive: '#22d3ee',
+      emissiveIntensity: 1.35,
+      roughness: 0.1,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const domePts: THREE.Vector2[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const a = (i / 14) * (Math.PI * 0.58);
+      domePts.push(new THREE.Vector2(Math.sin(a) * 0.36, Math.cos(a) * 0.3));
+    }
+    const bell = new THREE.Mesh(new THREE.LatheGeometry(domePts, 10), bellMat);
+    bell.position.y = 0.08;
+    jellyBell.add(bell);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), coreMat);
+    crystal.position.y = 0.16;
+    jellyBell.add(crystal);
+    bodyPivot.add(jellyBell);
+
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const grp = new THREE.Group();
+      grp.position.set(Math.cos(a) * 0.25, 0.02, Math.sin(a) * 0.25);
+      const len = 0.52 + (i % 3) * 0.12;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(Math.cos(a) * 0.04, -len * 0.4, Math.sin(a) * 0.04),
+        new THREE.Vector3(-Math.cos(a) * 0.03, -len * 0.75, -Math.sin(a) * 0.03),
+        new THREE.Vector3(0, -len, 0),
+      ]);
+      grp.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.011, 5, false), i % 2 === 0 ? bellMat : coreMat));
+      bodyPivot.add(grp);
+      tentacleGroups.push(grp);
+    }
+  } else if (pattern === 'sovereign_king') {
+    // >$100,000 ULTRA-APEX 1% DROP: Sovereign Galaxy Dragon-Leviathan ★
+    const armorMat = new THREE.MeshPhysicalMaterial({
+      color: '#090d1a',
+      map: getPatternTexture('leviathan'),
+      bumpMap: scaleBump,
+      bumpScale: 0.012,
+      roughness: 0.1,
+      metalness: 0.78,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      iridescence: 1.0,
+      iridescenceIOR: 1.54,
+      emissive: '#312e81',
+      emissiveIntensity: 0.5,
+      envMapIntensity: 2.3,
+    });
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: '#fde047',
+      emissive: '#f59e0b',
+      emissiveIntensity: 1.25,
+      roughness: 0.08,
+      metalness: 0.92,
+      clearcoat: 1.0,
+    });
+    const plasmaMat = new THREE.MeshPhysicalMaterial({
+      color: '#e879f9',
+      emissive: '#22d3ee',
+      emissiveIntensity: 1.85,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    });
+
+    const hull = new THREE.Mesh(createStreamlinedBodyGeo(1.18, 0.22, 0.98, 24, 18), armorMat);
+    bodyPivot.add(hull);
+
+    // Golden crown halo ring orbiting subtly behind head
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.016, 10, 32), goldMat);
+    halo.position.set(0, 0.14, 0.26);
+    halo.rotation.x = Math.PI * 0.15;
+    dorsalFlutter.add(halo);
+    bodyPivot.add(dorsalFlutter);
+
+    // Tall blazing crown & dorsal crystal spines
+    for (let i = 0; i < 8; i++) {
+      const spH = i === 1 ? 0.44 : Math.max(0.14, 0.34 - i * 0.028);
+      const spine = new THREE.Mesh(
+        new THREE.ConeGeometry(0.032, spH, 6),
+        i % 2 === 0 ? goldMat : plasmaMat
+      );
+      spine.position.set(0, 0.17 + spH * 0.4, 0.3 - i * 0.125);
+      spine.rotation.x = -0.32;
+      bodyPivot.add(spine);
+    }
+
+    // Glowing gill slits
+    for (let i = 0; i < 5; i++) {
+      const gz = 0.28 - i * 0.035;
+      const lg = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.11, 0.014), goldMat);
+      lg.position.set(0.18, -0.005, gz);
+      const rg = lg.clone();
+      rg.position.x = -0.18;
+      gillGroup.add(lg, rg);
+    }
+    bodyPivot.add(gillGroup);
+
+    const le = buildRealisticEye(0.035, '#fde047', pupilMat, corneaMat, true);
+    le.position.set(0.135, 0.06, 0.42);
+    const re = le.clone();
+    re.position.x = -0.135;
+    re.scale.x = -1;
+    headPivot.add(le, re);
+
+    // Twin royal golden dragon horns
+    const hGeo = new THREE.ConeGeometry(0.024, 0.28, 6);
+    const lh = new THREE.Mesh(hGeo, goldMat);
+    lh.position.set(0.095, 0.11, 0.45);
+    lh.rotation.set(0.75, 0, -0.38);
+    const rh = lh.clone();
+    rh.position.x = -0.095;
+    rh.rotation.z = 0.38;
+    headPivot.add(lh, rh);
+
+    jawPivot.position.set(0, -0.06, 0.34);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), armorMat);
+    jaw.scale.set(1.05, 0.36, 1.45);
+    jaw.position.set(0, -0.015, 0.09);
+    jawPivot.add(jaw);
+    headPivot.add(jawPivot);
+    bodyPivot.add(headPivot);
+
+    // Massive dragon-ray plasma wings
+    const wingGeo = createFinShapeGeo([[0, 0], [0.56, -0.04], [0.46, -0.26], [0.1, -0.12]], 0.022);
+    const lw = new THREE.Mesh(wingGeo, plasmaMat);
+    lw.rotation.set(Math.PI * 0.42, 0.16, -0.14);
+    leftPec.position.set(0.14, -0.06, 0.14);
+    leftPec.add(lw);
+    const rw = lw.clone();
+    rw.scale.x = -1;
+    rw.rotation.z = 0.14;
+    rightPec.position.set(-0.14, -0.06, 0.14);
+    rightPec.add(rw);
+    bodyPivot.add(leftPec, rightPec);
+
+    midTailPivot.position.set(0, 0, -0.44);
+    const tailGeo = createFinShapeGeo(
+      [[0, 0.06], [0.44, 0.44], [0.18, 0.02], [0.38, -0.35], [0, -0.05]],
+      0.024
+    );
+    tailGeo.rotateY(Math.PI / 2);
+    tailPivot.position.set(0, 0, -0.09);
+    const tm = new THREE.Mesh(tailGeo, goldMat);
+    tm.position.set(0, 0.04, -0.14);
+    tailPivot.add(tm);
+    midTailPivot.add(tailPivot);
+    bodyPivot.add(midTailPivot);
   } else {
     // Abyssal Leviathan ★ — bioluminescent deep-sea dragon-shark
     const skinMat = new THREE.MeshPhysicalMaterial({
@@ -1527,7 +1919,8 @@ export function buildProceduralApexRig(
   let breathPhase = Math.random() * Math.PI * 2;
   let smoothedTurn = 0;
   let jawOpen = 0;
-  const isHorizontalTail = pattern === 'orca';
+  const isHorizontalTail =
+    pattern === 'orca' || pattern === 'narwhal_ivory' || pattern === 'beluga_arctic';
 
   return {
     root,
@@ -1565,7 +1958,7 @@ export function buildProceduralApexRig(
       const sway = Math.sin(phase);
       const swayLag = Math.sin(phase - 0.78);
 
-      if (pattern === 'jellyfish_moon') {
+      if (pattern === 'jellyfish_moon' || pattern === 'crystal_jelly') {
         const pulse = Math.sin(phase * 0.58);
         const sx = 1 + pulse * (isResting ? 0.07 : 0.125);
         const sy = 1 - pulse * (isResting ? 0.06 : 0.1);
@@ -1581,6 +1974,18 @@ export function buildProceduralApexRig(
           tg.rotation.x = Math.sin(phase * 0.65 + i * 0.65) * 0.16 * ampScale;
           tg.rotation.z = Math.cos(phase * 0.55 + i * 0.85) * 0.14 * ampScale - smoothedTurn * 0.2;
         }
+      } else if (pattern === 'royal_nautilus') {
+        bodyPivot.position.y = Math.sin(phase * 0.55) * 0.05;
+        bodyPivot.rotation.x = Math.cos(phase * 0.5) * 0.08;
+        for (let i = 0; i < tentacleGroups.length; i++) {
+          tentacleGroups[i].rotation.y = Math.sin(phase * 1.4 + i * 0.7) * 0.22 * ampScale;
+          tentacleGroups[i].rotation.x = Math.cos(phase * 1.2 + i * 0.6) * 0.12;
+        }
+      } else if (pattern === 'electric_eel') {
+        // Sinuous eel wave!
+        bodyPivot.rotation.y = sway * 0.14 * ampScale;
+        midTailPivot.rotation.y = Math.sin(phase - 0.85) * 0.34 * ampScale + smoothedTurn * 0.3;
+        tailPivot.rotation.y = Math.sin(phase - 1.65) * 0.42 * ampScale + smoothedTurn * 0.25;
       } else if (pattern === 'eagle_ray') {
         const flap = Math.sin(phase * 0.68);
         leftPec.rotation.z = flap * 0.36 * ampScale - smoothedTurn * 0.16;
@@ -1597,7 +2002,7 @@ export function buildProceduralApexRig(
         leftPec.rotation.y = Math.sin(phase * 2.8) * 0.34;
         rightPec.rotation.y = -Math.sin(phase * 2.8) * 0.34;
       } else if (isHorizontalTail) {
-        // Orca: vertical tail fluke drive + lateral turn bend
+        // Orca, Narwhal, Beluga: vertical tail fluke drive + lateral turn bend
         midTailPivot.rotation.x = sway * 0.16 * ampScale;
         tailPivot.rotation.x = swayLag * 0.27 * ampScale;
         midTailPivot.rotation.y = smoothedTurn * 0.22;
@@ -1607,7 +2012,7 @@ export function buildProceduralApexRig(
         leftPec.rotation.z = Math.sin(phase * 0.65) * 0.11 + smoothedTurn * 0.1;
         rightPec.rotation.z = -Math.sin(phase * 0.65) * 0.11 + smoothedTurn * 0.1;
       } else {
-        // Sharks, Discus, Arowana, Leviathan: multi-segment lateral S-wave + true turn-flex!
+        // Sharks, Discus, Arowana, Leviathan, Sovereign King: multi-segment lateral S-wave + true turn-flex!
         const bendFactor = pattern === 'discus_blue' ? 0.14 : pattern === 'arowana_gold' ? 0.22 : 0.19;
         const tailFactor = pattern === 'arowana_gold' ? 0.34 : 0.27;
         const bodyFactor = pattern === 'arowana_gold' ? 0.065 : 0.044;
@@ -1621,6 +2026,9 @@ export function buildProceduralApexRig(
         rightPec.rotation.z = -Math.sin(phase * 0.85) * (isResting ? 0.22 : 0.15) + smoothedTurn * 0.12;
         leftPec.rotation.y = Math.cos(phase * 0.85) * 0.09;
         rightPec.rotation.y = -Math.cos(phase * 0.85) * 0.09;
+        if (pattern === 'sovereign_king') {
+          dorsalFlutter.rotation.z += clampedDt * 1.4;
+        }
       }
     },
   };

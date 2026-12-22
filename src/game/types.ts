@@ -76,7 +76,21 @@ export interface FishSpecies {
     | 'solar_phoenix'
     | 'celestial_diamond'
     | 'crimson_inferno'
-    | 'cyber_abyss';
+    | 'cyber_abyss'
+    | 'narwhal_ivory'
+    | 'beluga_arctic'
+    | 'electric_eel'
+    | 'royal_nautilus'
+    | 'crystal_jelly'
+    | 'sakura_koi'
+    | 'sapphire_marlin'
+    | 'emerald_shark'
+    | 'amethyst_betta'
+    | 'obsidian_gold'
+    | 'rose_gold'
+    | 'sunset_coral'
+    | 'cobalt_viper'
+    | 'sovereign_king';
   modelForwardYaw?: number;
   description: string;
 }
@@ -191,7 +205,9 @@ export interface CaseDefinition {
   accentColor: string;
   accentDark: string;
   odds: CaseOdds;
-  minValueRatio?: number; // Minimum item value guaranteed as fraction of case price (e.g. 0.8 = 80%)
+  minValueRatio?: number; // Minimum item value guaranteed as fraction of case price (e.g. 0.5 = 50%)
+  ultraDropId?: string; // Optional ultra-rare apex fish ID (e.g. >$100k king)
+  ultraDropChance?: number; // Exact probability 0..1 of winning ultraDropId (e.g. 0.01 = 1%)
   dropPool: string[];
 }
 

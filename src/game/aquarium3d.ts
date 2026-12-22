@@ -548,15 +548,15 @@ export function createAquarium3D(
     stencil: false,
   });
   const BOUNDS = {
-    minX: -16.5,
-    maxX: 16.5,
+    minX: -20.0,
+    maxX: 20.0,
     minY: 1.5,
-    maxY: 12.8,
-    minZ: -5.4,
-    maxZ: 3.4,
+    maxY: 31.8,
+    minZ: -8.0,
+    maxZ: 6.2,
   };
-  let tankWorldWidth = 35.0;
-  let tankWorldHeight = BOUNDS.maxY + 1.8;
+  let tankWorldWidth = 42.4;
+  let tankWorldHeight = BOUNDS.maxY + 2.2;
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -731,8 +731,8 @@ export function createAquarium3D(
   const tankShellGroup = new THREE.Group();
   scene.add(tankShellGroup);
 
-  const BACK_Z = -6.8;
-  const FRONT_Z = 5.4;
+  const BACK_Z = -9.5;
+  const FRONT_Z = 8.0;
   const TANK_DEPTH = FRONT_Z - BACK_Z;
   const CENTER_Z = (BACK_Z + FRONT_Z) * 0.5;
   let waterTopMesh: THREE.Mesh | null = null;
@@ -899,8 +899,8 @@ export function createAquarium3D(
   const computeFitDistance = (w: number, h: number) => {
     const aspect = Math.max(0.42, w / Math.max(1, h));
     const halfFovRad = THREE.MathUtils.degToRad(FOV_DEG / 2);
-    const distForHeight = (tankWorldHeight * 0.56) / Math.tan(halfFovRad);
-    const distForWidth = (tankWorldWidth * 0.54) / (Math.tan(halfFovRad) * aspect);
+    const distForHeight = (tankWorldHeight * 0.515) / Math.tan(halfFovRad);
+    const distForWidth = (tankWorldWidth * 0.515) / (Math.tan(halfFovRad) * aspect);
     return Math.max(distForHeight, distForWidth) + FRONT_Z * 0.85;
   };
 
@@ -915,34 +915,34 @@ export function createAquarium3D(
   controls.screenSpacePanning = true;
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
-  controls.minDistance = FRONT_Z + 5.5;
-  controls.maxDistance = Math.max(defaultZ * 1.38, 85);
+  controls.minDistance = FRONT_Z + 8.5;
+  controls.maxDistance = Math.max(defaultZ * 1.9, 145);
   controls.touches = {
     ONE: THREE.TOUCH.PAN,
     TWO: THREE.TOUCH.DOLLY_PAN,
   };
   controls.update();
 
-  // Lush warm-sunlit tropical reef lighting + real overhead LED aquarium light pools
-  const hemiLight = new THREE.HemisphereLight('#e6fbff', '#165a75', 1.95);
+  // Lush warm-sunlit tropical reef lighting + real overhead LED aquarium light pools scaled for tall 5:4 tank
+  const hemiLight = new THREE.HemisphereLight('#e6fbff', '#165a75', 2.05);
   scene.add(hemiLight);
-  const sunKey = new THREE.DirectionalLight('#fff7df', 3.0);
-  sunKey.position.set(8, 28, 16);
+  const sunKey = new THREE.DirectionalLight('#fff7df', 3.1);
+  sunKey.position.set(10, 48, 22);
   scene.add(sunKey);
-  const frontFill = new THREE.DirectionalLight('#d8f3ff', 1.65);
-  frontFill.position.set(-10, 12, 28);
+  const frontFill = new THREE.DirectionalLight('#d8f3ff', 1.75);
+  frontFill.position.set(-12, 22, 34);
   scene.add(frontFill);
-  const reefRim = new THREE.DirectionalLight('#67e8f9', 1.25);
-  reefRim.position.set(0, 16, -14);
+  const reefRim = new THREE.DirectionalLight('#67e8f9', 1.35);
+  reefRim.position.set(0, 26, -18);
   scene.add(reefRim);
 
-  // Balanced crisp overhead aquarium LED point lights (zero harsh colored blotches)
-  const tankLedCenter = new THREE.PointLight('#f4feff', 22, 38, 1.35);
-  tankLedCenter.position.set(0, BOUNDS.maxY - 0.5, 0.8);
-  const tankLedLeft = new THREE.PointLight('#e0f7ff', 14, 30, 1.45);
-  tankLedLeft.position.set(-10.5, BOUNDS.maxY - 0.8, 0.2);
-  const tankLedRight = new THREE.PointLight('#fffbeb', 14, 30, 1.45);
-  tankLedRight.position.set(10.5, BOUNDS.maxY - 0.8, 0.2);
+  // Balanced crisp overhead aquarium LED point lights spanning the enlarged 5:4 tank
+  const tankLedCenter = new THREE.PointLight('#f4feff', 42, 76, 1.15);
+  tankLedCenter.position.set(0, BOUNDS.maxY - 1.2, 0.8);
+  const tankLedLeft = new THREE.PointLight('#e0f7ff', 28, 62, 1.22);
+  tankLedLeft.position.set(-13.5, BOUNDS.maxY - 1.5, 0.2);
+  const tankLedRight = new THREE.PointLight('#fffbeb', 28, 62, 1.22);
+  tankLedRight.position.set(13.5, BOUNDS.maxY - 1.5, 0.2);
   scene.add(tankLedCenter, tankLedLeft, tankLedRight);
 
   let currentLightMode: AquariumLightMode = 'day';
@@ -960,11 +960,11 @@ export function createAquarium3D(
       reefRim.color.set('#7dd3fc');
       reefRim.intensity = 1.25;
       tankLedCenter.color.set('#f4feff');
-      tankLedCenter.intensity = 22;
+      tankLedCenter.intensity = 42;
       tankLedLeft.color.set('#e0f7ff');
-      tankLedLeft.intensity = 14;
+      tankLedLeft.intensity = 28;
       tankLedRight.color.set('#fffbeb');
-      tankLedRight.intensity = 14;
+      tankLedRight.intensity = 28;
       hoodLedMat.color.set('#f4feff');
       hoodBlueLedMat.color.set('#7dd3fc');
       hoodAccentLedMat.color.set('#fef08a');
@@ -981,11 +981,11 @@ export function createAquarium3D(
       reefRim.color.set('#a855f7');
       reefRim.intensity = 1.7;
       tankLedCenter.color.set('#38bdf8');
-      tankLedCenter.intensity = 28;
+      tankLedCenter.intensity = 52;
       tankLedLeft.color.set('#818cf8');
-      tankLedLeft.intensity = 18;
+      tankLedLeft.intensity = 34;
       tankLedRight.color.set('#22d3ee');
-      tankLedRight.intensity = 18;
+      tankLedRight.intensity = 34;
       hoodLedMat.color.set('#38bdf8');
       hoodBlueLedMat.color.set('#6366f1');
       hoodAccentLedMat.color.set('#e879f9');
@@ -1003,11 +1003,11 @@ export function createAquarium3D(
       reefRim.color.set('#38bdf8');
       reefRim.intensity = 1.1;
       tankLedCenter.color.set('#60a5fa');
-      tankLedCenter.intensity = 14;
+      tankLedCenter.intensity = 28;
       tankLedLeft.color.set('#818cf8');
-      tankLedLeft.intensity = 10;
+      tankLedLeft.intensity = 18;
       tankLedRight.color.set('#fde68a');
-      tankLedRight.intensity = 10;
+      tankLedRight.intensity = 18;
       hoodLedMat.color.set('#60a5fa');
       hoodBlueLedMat.color.set('#3b82f6');
       hoodAccentLedMat.color.set('#fbbf24');
@@ -1069,13 +1069,13 @@ export function createAquarium3D(
     metalness: 0.04,
   });
   const bgRocks: [number, number, number, number, number][] = [
-    [-14.2, 0.7, -5.2, 2.5, 0.65],
-    [-10.0, 0.4, -5.6, 2.1, 0.52],
-    [-5.2, 0.35, -5.8, 1.9, 0.48],
-    [14.2, 0.7, -5.1, 2.6, 0.68],
-    [9.8, 0.45, -5.5, 2.2, 0.52],
-    [4.6, 0.35, -5.8, 2.0, 0.48],
-    [0, 0.35, -5.9, 2.2, 0.5],
+    [-17.2, 0.9, -7.8, 3.0, 0.72],
+    [-12.0, 0.5, -8.2, 2.5, 0.58],
+    [-5.8, 0.4, -8.4, 2.2, 0.52],
+    [17.2, 0.9, -7.7, 3.2, 0.74],
+    [11.8, 0.55, -8.1, 2.6, 0.58],
+    [5.4, 0.4, -8.4, 2.3, 0.52],
+    [0, 0.45, -8.5, 2.5, 0.55],
   ];
   const rockObstacles: { x: number; y: number; z: number; r: number }[] = [];
   for (const [bx, by, bz, br, sy] of bgRocks) {
@@ -1096,23 +1096,23 @@ export function createAquarium3D(
   }
 
   // Diverse crisp reef corals along the rear tank glass
-  scene.add(createStaghornCoral(-13.8, 0.3, -4.6, '#f97316', '#fde047', 1.05));
-  scene.add(createStaghornCoral(-10.8, 0.2, -5.0, '#ec4899', '#fbcfe8', 0.92));
-  scene.add(createStaghornCoral(11.2, 0.25, -4.8, '#fb7185', '#fef08a', 1.0));
-  scene.add(createStaghornCoral(14.0, 0.3, -4.6, '#14b8a6', '#99f6e4', 1.08));
-  scene.add(createPlateCoral(-8.2, 0.2, -5.1, '#e11d48', '#fda4af', 0.9));
-  scene.add(createPlateCoral(8.0, 0.2, -5.0, '#0284c7', '#7dd3fc', 0.92));
-  scene.add(createBrainCoral(-12.4, 0.1, -3.6, '#f59e0b', '#78350f', 0.95));
-  scene.add(createBrainCoral(12.6, 0.1, -3.7, '#10b981', '#064e3b', 0.95));
+  scene.add(createStaghornCoral(-16.8, 0.35, -7.1, '#f97316', '#fde047', 1.35));
+  scene.add(createStaghornCoral(-12.8, 0.25, -7.5, '#ec4899', '#fbcfe8', 1.2));
+  scene.add(createStaghornCoral(13.2, 0.3, -7.3, '#fb7185', '#fef08a', 1.28));
+  scene.add(createStaghornCoral(17.0, 0.35, -7.1, '#14b8a6', '#99f6e4', 1.38));
+  scene.add(createPlateCoral(-9.5, 0.25, -7.6, '#e11d48', '#fda4af', 1.15));
+  scene.add(createPlateCoral(9.4, 0.25, -7.5, '#0284c7', '#7dd3fc', 1.18));
+  scene.add(createBrainCoral(-15.0, 0.15, -5.8, '#f59e0b', '#78350f', 1.2));
+  scene.add(createBrainCoral(15.2, 0.15, -5.9, '#10b981', '#064e3b', 1.2));
   const anemoneGroups = [
-    createAnemoneCluster(-11.2, 0.1, -3.2, '#db2777', '#fde047', 0.9),
-    createAnemoneCluster(10.8, 0.1, -3.4, '#7c3aed', '#67e8f9', 0.9),
+    createAnemoneCluster(-13.2, 0.15, -5.2, '#db2777', '#fde047', 1.15),
+    createAnemoneCluster(13.0, 0.15, -5.4, '#7c3aed', '#67e8f9', 1.15),
   ];
   anemoneGroups.forEach((ag) => scene.add(ag));
 
   // Instanced smooth reef pebbles enclosed inside the rectangular tank
-  const PEBBLE_COUNT = isMobileDevice ? 28 : 52;
-  const pebbleGeo = new THREE.DodecahedronGeometry(0.36, 1);
+  const PEBBLE_COUNT = isMobileDevice ? 30 : 58;
+  const pebbleGeo = new THREE.DodecahedronGeometry(0.4, 1);
   const pebbleInst = new THREE.InstancedMesh(
     pebbleGeo,
     new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.04 }),
@@ -1121,11 +1121,11 @@ export function createAquarium3D(
   const pebbleColors = ['#7c8b92', '#b29b7a', '#526872', '#a89173', '#6b7e76', '#c6b494'];
   const _pColor = new THREE.Color();
   for (let i = 0; i < PEBBLE_COUNT; i++) {
-    const px = (Math.random() - 0.5) * 31;
-    const pz = -5.6 + Math.random() * 9.8;
-    const sx = 0.7 + Math.random() * 1.25;
-    const sy = 0.28 + Math.random() * 0.35;
-    const sz = 0.7 + Math.random() * 1.1;
+    const px = (Math.random() - 0.5) * 38;
+    const pz = -8.2 + Math.random() * 14.2;
+    const sx = 0.75 + Math.random() * 1.35;
+    const sy = 0.3 + Math.random() * 0.38;
+    const sz = 0.75 + Math.random() * 1.2;
     _v1.set(px, 0.06, pz);
     _euler.set((Math.random() - 0.5) * 0.15, Math.random() * Math.PI, (Math.random() - 0.5) * 0.15);
     _quat.setFromEuler(_euler);
@@ -1140,13 +1140,13 @@ export function createAquarium3D(
   pebbleInst.computeBoundingSphere();
   scene.add(pebbleInst);
 
-  // Instanced seagrass/kelp tucked neatly inside the tank corners & back glass
-  const KELP_COUNT = isMobileDevice ? 22 : 38;
+  // Instanced seagrass/kelp tucked neatly inside the tank corners & back glass, taller for 5:4
+  const KELP_COUNT = isMobileDevice ? 24 : 42;
   const kelpShape = new THREE.Shape();
-  kelpShape.moveTo(-0.18, 0);
-  kelpShape.quadraticCurveTo(-0.32, 2.0, -0.05, 4.1);
-  kelpShape.quadraticCurveTo(0, 4.8, 0.07, 4.1);
-  kelpShape.quadraticCurveTo(0.28, 2.0, 0.18, 0);
+  kelpShape.moveTo(-0.22, 0);
+  kelpShape.quadraticCurveTo(-0.38, 2.5, -0.06, 5.2);
+  kelpShape.quadraticCurveTo(0, 6.2, 0.08, 5.2);
+  kelpShape.quadraticCurveTo(0.34, 2.5, 0.22, 0);
   kelpShape.closePath();
   const kelpGeo = new THREE.ShapeGeometry(kelpShape, 5);
   const kelpInst = new THREE.InstancedMesh(
@@ -1158,9 +1158,9 @@ export function createAquarium3D(
   const kelpMeta: { x: number; z: number; scale: number; phase: number; yaw: number }[] = [];
   for (let i = 0; i < KELP_COUNT; i++) {
     const side = i < KELP_COUNT * 0.35 ? -1 : i < KELP_COUNT * 0.7 ? 1 : 0;
-    const x = side === 0 ? (Math.random() - 0.5) * 26 : side * (11.5 + Math.random() * 4.2);
-    const z = -5.4 - Math.random() * 0.8 + (side !== 0 ? Math.random() * 2.8 : 0);
-    const sc = 0.65 + Math.random() * 0.95;
+    const x = side === 0 ? (Math.random() - 0.5) * 34 : side * (14.5 + Math.random() * 4.5);
+    const z = -7.8 - Math.random() * 1.1 + (side !== 0 ? Math.random() * 3.8 : 0);
+    const sc = 1.25 + Math.random() * 1.75;
     kelpMeta.push({ x, z, scale: sc, phase: Math.random() * Math.PI * 2, yaw: Math.random() * Math.PI });
     _pColor.set(kelpPalette[i % kelpPalette.length]);
     kelpInst.setColorAt(i, _pColor);
@@ -1169,10 +1169,10 @@ export function createAquarium3D(
   kelpInst.frustumCulled = false;
   scene.add(kelpInst);
 
-  // Crisp rising aquarium air bubbles
-  const BUBBLE_COUNT = isMobileDevice ? 26 : 48;
+  // Crisp rising aquarium air bubbles across the enlarged 5:4 tank
+  const BUBBLE_COUNT = isMobileDevice ? 30 : 56;
   const bubbleInst = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.12, 6, 6),
+    new THREE.SphereGeometry(0.14, 6, 6),
     new THREE.MeshBasicMaterial({
       color: '#e0faff',
       transparent: true,
@@ -1182,11 +1182,11 @@ export function createAquarium3D(
     BUBBLE_COUNT
   );
   const bubbles = Array.from({ length: BUBBLE_COUNT }, () => ({
-    x: (Math.random() - 0.5) * 30,
+    x: (Math.random() - 0.5) * 38,
     y: Math.random() * (BOUNDS.maxY + 0.5),
-    z: -5.2 + Math.random() * 9.0,
-    r: 0.45 + Math.random() * 0.95,
-    speed: 1.2 + Math.random() * 1.9,
+    z: -7.5 + Math.random() * 13.0,
+    r: 0.5 + Math.random() * 1.05,
+    speed: 1.5 + Math.random() * 2.4,
     phase: Math.random() * Math.PI * 2,
   }));
   bubbleInst.frustumCulled = false;
@@ -1281,29 +1281,48 @@ export function createAquarium3D(
   };
 
   const pickTarget = (sim: SimFish) => {
-    const spanX = BOUNDS.maxX - BOUNDS.minX - 2.8;
-    const minTravelX = spanX * (0.34 + sim.curiosity * 0.14);
-    // Deliberately sweep across opposite tank zones so fish explore edge-to-edge without circling!
+    const padX = 2.0;
+    const padY = 1.6;
+    const padZ = 1.3;
+    const minX = BOUNDS.minX + padX;
+    const maxX = BOUNDS.maxX - padX;
+    const minY = BOUNDS.minY + padY;
+    const maxY = BOUNDS.maxY - padY;
+    const minZ = BOUNDS.minZ + padZ;
+    const maxZ = BOUNDS.maxZ - padZ;
+    const spanX = maxX - minX;
+    const spanY = maxY - minY;
+    // Deliberately pick across ALL 6 outer corners & depth zones so fish NEVER hug the center!
+    const pickOuterZone = Math.random() < 0.72;
     let tx = sim.pos.x;
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const goRight = sim.pos.x < 0 ? Math.random() < 0.8 : Math.random() < 0.2;
-      const cand = goRight
-        ? Math.random() * (BOUNDS.maxX - 1.5)
-        : -Math.random() * (Math.abs(BOUNDS.minX) - 1.5);
-      tx = THREE.MathUtils.clamp(cand, BOUNDS.minX + 1.5, BOUNDS.maxX - 1.5);
-      if (Math.abs(tx - sim.pos.x) >= minTravelX) break;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      if (pickOuterZone) {
+        const goRight = sim.pos.x < 0 ? Math.random() < 0.85 : Math.random() < 0.15;
+        tx = goRight
+          ? minX + spanX * (0.62 + Math.random() * 0.38)
+          : minX + spanX * (Math.random() * 0.38);
+      } else {
+        tx = minX + Math.random() * spanX;
+      }
+      if (Math.abs(tx - sim.pos.x) >= spanX * 0.36) break;
     }
-    // Species-preferred vertical habitat zone with natural exploration variance
-    const spanY = BOUNDS.maxY - BOUNDS.minY - 1.8;
-    const prefY = BOUNDS.minY + 0.9 + sim.preferredDepthNorm * spanY;
-    const ty = THREE.MathUtils.clamp(
-      prefY + (Math.random() - 0.5) * spanY * (0.48 + sim.curiosity * 0.35),
-      BOUNDS.minY + 0.9,
-      BOUNDS.maxY - 0.9
+    // Wide vertical exploration across bottom, mid & top water layers!
+    let ty: number;
+    if (Math.random() < 0.65) {
+      const goHigh = sim.pos.y < (minY + maxY) * 0.5 ? Math.random() < 0.75 : Math.random() < 0.25;
+      ty = goHigh
+        ? minY + spanY * (0.58 + Math.random() * 0.42)
+        : minY + spanY * (Math.random() * 0.42);
+    } else {
+      ty = minY + Math.random() * spanY;
+    }
+    const tz = minZ + Math.random() * (maxZ - minZ);
+    sim.target.set(
+      THREE.MathUtils.clamp(tx, minX, maxX),
+      THREE.MathUtils.clamp(ty, minY, maxY),
+      THREE.MathUtils.clamp(tz, minZ, maxZ)
     );
-    const tz = BOUNDS.minZ + 1.1 + Math.random() * (BOUNDS.maxZ - BOUNDS.minZ - 2.0);
-    sim.target.set(tx, ty, tz);
-    sim.wanderTimer = 4.6 + Math.random() * 4.8;
+    sim.wanderTimer = 3.8 + Math.random() * 4.2;
   };
 
   function createTagEl(): HTMLDivElement {
@@ -1400,8 +1419,8 @@ export function createAquarium3D(
     for (const id of activeIds) {
       const def = getDecorById(id);
       const tf = transforms?.[id];
-      const targetX = THREE.MathUtils.clamp(tf?.x ?? def.defaultX, BOUNDS.minX + 2.2, BOUNDS.maxX - 2.2);
-      const targetZ = THREE.MathUtils.clamp(tf?.z ?? def.defaultZ, -4.6, 3.0);
+      const targetX = THREE.MathUtils.clamp(tf?.x ?? def.defaultX, BOUNDS.minX + 2.4, BOUNDS.maxX - 2.4);
+      const targetZ = THREE.MathUtils.clamp(tf?.z ?? def.defaultZ, -7.2, 5.2);
       const targetRotY = tf?.rotY ?? 0;
 
       let inst = decorMap.get(id);
@@ -1458,9 +1477,9 @@ export function createAquarium3D(
 
       const sp = getSpeciesById(data.speciesId);
       const group = new THREE.Group();
-      const spreadX = -14 + (idx / Math.max(1, total - 1)) * 28;
-      const spreadY = 3.8 + (idx % 4) * 2.2 + (Math.random() - 0.5) * 0.8;
-      const spreadZ = -2.2 + (idx % 3) * 1.4;
+      const spreadX = (BOUNDS.minX + 2.5) + (idx / Math.max(1, total - 1)) * (BOUNDS.maxX - BOUNDS.minX - 5.0);
+      const spreadY = BOUNDS.minY + 2.0 + Math.random() * (BOUNDS.maxY - BOUNDS.minY - 4.0);
+      const spreadZ = BOUNDS.minZ + 1.6 + Math.random() * (BOUNDS.maxZ - BOUNDS.minZ - 3.2);
       const pos = new THREE.Vector3(spreadX, spreadY, spreadZ);
       group.position.copy(pos);
 
@@ -1471,12 +1490,12 @@ export function createAquarium3D(
 
       const isBottomDweller =
         sp.id === 'manta_ray' || sp.id === 'spotted_eagle_ray' || sp.id === 'golden_seahorse';
-      const isUpperCruiser = sp.isShark || sp.modelPattern === 'arowana_gold' || sp.modelPattern === 'blue_marlin';
+      const isUpperCruiser = sp.isShark || sp.swimSpeed >= 7.5;
       const preferredDepthNorm = isBottomDweller
-        ? 0.18 + Math.random() * 0.24
+        ? 0.14 + Math.random() * 0.38
         : isUpperCruiser
-        ? 0.56 + Math.random() * 0.32
-        : 0.28 + Math.random() * 0.52;
+        ? 0.36 + Math.random() * 0.56
+        : 0.12 + Math.random() * 0.78;
       const initDirX = idx % 2 === 0 ? 1 : -1;
 
       const sim: SimFish = {
@@ -1555,9 +1574,9 @@ export function createAquarium3D(
       const sp = getSpeciesById(egg.speciesId);
       const r = RARITIES[sp.rarity];
       const group = new THREE.Group();
-      const ex = (egg.x - 0.5) * 34;
-      const ey = 2.8 + (1 - egg.y) * 9.0;
-      const ez = 0.6 + egg.z * 3.0;
+      const ex = (egg.x - 0.5) * (BOUNDS.maxX * 1.8);
+      const ey = 3.2 + (1 - egg.y) * Math.max(8, BOUNDS.maxY - 6.0);
+      const ez = 0.2 + egg.z * 5.0;
       group.position.set(ex, ey, ez);
 
       const shell = new THREE.Mesh(
@@ -1674,8 +1693,8 @@ export function createAquarium3D(
       const m = new THREE.Mesh(pelletGeo, mat);
       const pos = new THREE.Vector3(
         x + (Math.random() - 0.5) * 2.2,
-        Math.min(14.6, y + Math.random() * 0.8),
-        z + (Math.random() - 0.5) * 1.2
+        Math.min(BOUNDS.maxY - 0.5, y + Math.random() * 0.8),
+        z + (Math.random() - 0.5) * 1.6
       );
       m.position.copy(pos);
       scene.add(m);
@@ -1734,8 +1753,8 @@ export function createAquarium3D(
     ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
     if (raycaster.ray.intersectPlane(_floorPlane, _hitPoint)) {
-      const nx = THREE.MathUtils.clamp(_hitPoint.x + _dragOffset.x, BOUNDS.minX + 2.2, BOUNDS.maxX - 2.2);
-      const nz = THREE.MathUtils.clamp(_hitPoint.z + _dragOffset.z, -4.6, 3.0);
+      const nx = THREE.MathUtils.clamp(_hitPoint.x + _dragOffset.x, BOUNDS.minX + 2.4, BOUNDS.maxX - 2.4);
+      const nz = THREE.MathUtils.clamp(_hitPoint.z + _dragOffset.z, -7.2, 5.2);
       inst.group.position.set(nx, 0.02, nz);
       const hm = decorHitMap.get(draggingDecorId);
       if (hm) hm.position.set(nx, 2.5, nz);
@@ -1829,7 +1848,7 @@ export function createAquarium3D(
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     defaultZ = computeFitDistance(width, height);
-    controls.maxDistance = Math.max(defaultZ * 1.38, 85);
+    controls.maxDistance = Math.max(defaultZ * 1.9, 145);
     if (camera.position.z > controls.maxDistance) {
       camera.position.z = defaultZ;
     }
@@ -1930,8 +1949,8 @@ export function createAquarium3D(
     motePoints.position.x = Math.cos(elapsed * 0.19) * 0.55;
     // Gentle underwater light shimmer on the LED center pool
     tankLedCenter.intensity =
-      (currentLightMode === 'night' ? 18 : currentLightMode === 'reef' ? 46 : 38) +
-      Math.sin(elapsed * 1.9) * 3.5;
+      (currentLightMode === 'night' ? 28 : currentLightMode === 'reef' ? 52 : 42) +
+      Math.sin(elapsed * 1.9) * 4.2;
 
     for (let i = 0; i < anemoneGroups.length; i++) {
       anemoneGroups[i].rotation.z = Math.sin(elapsed * 1.2 + i * 2.1) * 0.06;
@@ -2109,14 +2128,15 @@ export function createAquarium3D(
         }
       }
 
-      // 3. Predator threat check for ALL non-shark species (boldness tunes detection range!)
+      // 3. Predator threat check for ALL non-shark species — fast sharks/dolphins/marlins trigger lively scatters!
       if (!seekingFood && !huntingPrey && !sp.isShark && cachedFishArray.length > 1) {
-        let threatDist = 7.5 + (1 - sim.boldness) * 3.8;
+        let threatDist = 11.2 + (1 - sim.boldness) * 4.2;
         for (let j = 0; j < cachedFishArray.length; j++) {
           const other = cachedFishArray[j];
           if (other === sim) continue;
           const osp = getSpeciesById(other.data.speciesId);
-          if (!osp.isShark || other.data.hunger >= 60) continue;
+          const isFastHunter = osp.isShark || (osp.swimSpeed >= 7.5 && other.socialMode === 'chase');
+          if (!isFastHunter) continue;
           const d = sim.pos.distanceTo(other.pos);
           if (d < threatDist) {
             threatDist = d;
@@ -2125,7 +2145,7 @@ export function createAquarium3D(
         }
       }
 
-      // 4. Smart Ecosystem AI: flee, rest, Boids schooling, courting pairs, playful chase, 1v1 & 2-3 group fights!
+      // 4. Smart Ecosystem AI: lively wide roaming, high-speed predator/dolphin patrol chases, flee, schooling, pairs, group fights!
       if (!seekingFood && !huntingPrey) {
         if (threatShark) {
           sim.socialMode = 'flee';
@@ -2134,22 +2154,20 @@ export function createAquarium3D(
           _v2.subVectors(sim.pos, threatShark.pos);
           if (_v2.lengthSq() < 0.001) _v2.set(1, 0, 0);
           _v2.normalize();
-          // Add slight lateral evasive jink so fleeing feels intelligent rather than straight-line!
-          const jink = Math.sin(elapsed * 5.2 + fIdx * 1.9) * 0.38;
+          const jink = Math.sin(elapsed * 5.6 + fIdx * 1.9) * 0.44;
           _v3.set(
-            sim.pos.x + (_v2.x - _v2.z * jink) * 9.0,
-            sim.pos.y + (_v2.y + 0.12) * 5.5,
-            sim.pos.z + (_v2.z + _v2.x * jink) * 7.0
+            sim.pos.x + (_v2.x - _v2.z * jink) * 13.5,
+            sim.pos.y + (_v2.y + 0.14) * 9.0,
+            sim.pos.z + (_v2.z + _v2.x * jink) * 8.5
           );
-          _v3.x = THREE.MathUtils.clamp(_v3.x, BOUNDS.minX + 1.6, BOUNDS.maxX - 1.6);
-          _v3.y = THREE.MathUtils.clamp(_v3.y, BOUNDS.minY + 1.0, BOUNDS.maxY - 1.0);
-          _v3.z = THREE.MathUtils.clamp(_v3.z, BOUNDS.minZ + 1.0, BOUNDS.maxZ - 1.0);
+          _v3.x = THREE.MathUtils.clamp(_v3.x, BOUNDS.minX + 1.8, BOUNDS.maxX - 1.8);
+          _v3.y = THREE.MathUtils.clamp(_v3.y, BOUNDS.minY + 1.2, BOUNDS.maxY - 1.2);
+          _v3.z = THREE.MathUtils.clamp(_v3.z, BOUNDS.minZ + 1.2, BOUNDS.maxZ - 1.2);
           desiredTarget = _v3;
-          speedMult = sim.baseSpeedScale * 1.62;
+          speedMult = sim.baseSpeedScale * 1.78;
         } else if (sim.socialMode === 'rest' && sim.restTimer > 0) {
-          // Serene resting hover pause with slow gentle fin beat
           desiredAnimState = 'rest';
-          speedMult = 0.24;
+          speedMult = 0.28;
           desiredTarget = sim.pos;
         } else {
           if (sim.socialTimer <= 0 || (sim.partnerUid && !fishMap.has(sim.partnerUid))) {
@@ -2174,25 +2192,31 @@ export function createAquarium3D(
               sim.squadId = Math.floor(Math.random() * numSquads);
             }
 
-            if (sim.restCooldown <= 0 && roll < 0.11 && !sp.isShark) {
-              // Natural calm resting/hovering pause near water plants/rocks/decor
-              sim.socialMode = 'rest';
-              sim.restTimer = 2.6 + Math.random() * 2.8;
-              sim.restCooldown = 14 + Math.random() * 14;
-              sim.socialTimer = sim.restTimer;
-            } else if (sameSpNeighbor && roll < 0.24) {
-              sim.socialMode = 'pair';
-              sim.partnerUid = sameSpNeighbor.data.uid;
-              sim.socialTimer = 5.5 + Math.random() * 4.5;
-            } else if (squadMate && roll < 0.42) {
-              sim.socialMode = 'school';
-              sim.partnerUid = squadMate.data.uid;
-              sim.socialTimer = 5.6 + Math.random() * 4.5;
-            } else if (rivalFish && roll < 0.49) {
+            // Sharks, dolphins, marlin & fast hunters perform dramatic patrol chases even when well-fed!
+            // (Real HP damage strictly stays gated by hunger < 55 via onSharkAttack above!)
+            const isFastSwimmer = sp.isShark || sp.swimSpeed >= 7.5;
+            if (isFastSwimmer && rivalFish && roll < 0.42) {
               sim.socialMode = 'chase';
               sim.partnerUid = rivalFish.data.uid;
-              sim.socialTimer = 2.4 + Math.random() * 1.6;
-            } else if (rivalFish && roll < 0.55) {
+              sim.socialTimer = 3.2 + Math.random() * 2.4;
+            } else if (sim.restCooldown <= 0 && roll < 0.05 && !isFastSwimmer) {
+              sim.socialMode = 'rest';
+              sim.restTimer = 1.6 + Math.random() * 1.4;
+              sim.restCooldown = 22 + Math.random() * 18;
+              sim.socialTimer = sim.restTimer;
+            } else if (sameSpNeighbor && roll < 0.20) {
+              sim.socialMode = 'pair';
+              sim.partnerUid = sameSpNeighbor.data.uid;
+              sim.socialTimer = 4.6 + Math.random() * 3.8;
+            } else if (squadMate && roll < 0.34) {
+              sim.socialMode = 'school';
+              sim.partnerUid = squadMate.data.uid;
+              sim.socialTimer = 4.8 + Math.random() * 3.8;
+            } else if (rivalFish && roll < 0.46) {
+              sim.socialMode = 'chase';
+              sim.partnerUid = rivalFish.data.uid;
+              sim.socialTimer = 2.8 + Math.random() * 1.9;
+            } else if (rivalFish && roll < 0.54) {
               sim.socialMode = 'group_fight';
               sim.partnerUid = rivalFish.data.uid;
               sim.socialTimer = 2.8 + Math.random() * 1.8;
@@ -2203,7 +2227,7 @@ export function createAquarium3D(
               }
             } else {
               sim.socialMode = 'wander';
-              sim.socialTimer = 5.2 + Math.random() * 5.0;
+              sim.socialTimer = 4.2 + Math.random() * 4.2;
               pickTarget(sim);
             }
           }
@@ -2356,7 +2380,7 @@ export function createAquarium3D(
           // Boids alignment + cohesion with same-species or squad mates!
           _alignVec.add(other.vel);
           alignCount++;
-          if (sim.socialMode === 'school' || sim.socialMode === 'wander') {
+          if (sim.socialMode === 'school') {
             _cohesionVec.add(other.pos);
             cohCount++;
           }
@@ -2438,7 +2462,7 @@ export function createAquarium3D(
 
       // Keep subtle living forward glide unless resting
       const speedLen = sim.vel.length();
-      const maxSpeed = sp.swimSpeed * (isBurstState ? 1.85 : 1.32) * sim.baseSpeedScale;
+      const maxSpeed = sp.swimSpeed * (isBurstState ? 1.95 : 1.38) * sim.baseSpeedScale;
       if (speedLen > maxSpeed) {
         sim.vel.multiplyScalar(maxSpeed / speedLen);
       }
@@ -2605,9 +2629,12 @@ export function createAquarium3D(
       BOUNDS.maxX = halfWidth;
       BOUNDS.maxY = maxY;
       rebuildTankShell(halfWidth, maxY);
+      tankLedCenter.position.set(0, maxY - 1.2, 0.8);
+      tankLedLeft.position.set(-halfWidth * 0.68, maxY - 1.5, 0.2);
+      tankLedRight.position.set(halfWidth * 0.68, maxY - 1.5, 0.2);
       syncDecorations(lastActiveDecorIds, lastDecorTransforms);
       defaultZ = computeFitDistance(width, height);
-      controls.maxDistance = Math.max(defaultZ * 1.38, 85);
+      controls.maxDistance = Math.max(defaultZ * 1.9, 145);
       if (camera.position.z > controls.maxDistance) {
         camera.position.z = defaultZ;
       }

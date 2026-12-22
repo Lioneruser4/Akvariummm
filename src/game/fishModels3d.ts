@@ -318,6 +318,83 @@ function upgradeToRealisticFishMaterial(
     clearcoat = 1.0;
     iridescence = 0.88;
     customEnvMap = 2.5;
+  } else if (species.modelPattern === 'sakura_koi') {
+    mat.map = null;
+    mat.color.set(isLight ? '#fff1f2' : isDark ? '#be123c' : isFin ? '#fbcfe8' : '#f472b6');
+    mat.metalness = 0.24;
+    mat.roughness = 0.12;
+    mat.emissive.set('#f472b6');
+    mat.emissiveIntensity = isFin ? 0.35 : 0.12;
+    clearcoat = 1.0;
+    iridescence = 0.68;
+  } else if (species.modelPattern === 'sapphire_marlin') {
+    mat.map = null;
+    mat.color.set(isLight ? '#e0f2fe' : isDark ? '#0c194a' : isFin ? '#38bdf8' : '#1d4ed8');
+    mat.metalness = 0.72;
+    mat.roughness = 0.08;
+    mat.emissive.set('#0284c7');
+    mat.emissiveIntensity = isFin ? 0.65 : 0.24;
+    clearcoat = 1.0;
+    iridescence = 0.78;
+    customEnvMap = 2.3;
+  } else if (species.modelPattern === 'emerald_shark') {
+    mat.map = null;
+    mat.color.set(isLight ? '#ecfdf5' : isDark ? '#022c22' : isFin ? '#10b981' : '#047857');
+    mat.metalness = 0.52;
+    mat.roughness = 0.14;
+    mat.emissive.set('#059669');
+    mat.emissiveIntensity = isFin ? 0.55 : 0.16;
+    clearcoat = 0.95;
+    iridescence = 0.62;
+    customEnvMap = 2.1;
+  } else if (species.modelPattern === 'amethyst_betta') {
+    mat.map = null;
+    mat.color.set(isLight ? '#f3e8ff' : isDark ? '#3b0764' : isFin ? '#c084fc' : '#9333ea');
+    mat.metalness = 0.56;
+    mat.roughness = 0.1;
+    mat.emissive.set('#a855f7');
+    mat.emissiveIntensity = isFin ? 0.65 : 0.22;
+    clearcoat = 1.0;
+    iridescence = 0.88;
+  } else if (species.modelPattern === 'obsidian_gold') {
+    mat.map = null;
+    mat.color.set(isLight ? '#fde047' : isFin ? '#f59e0b' : isDark ? '#090d16' : '#111827');
+    mat.metalness = isLight || isFin ? 0.94 : 0.65;
+    mat.roughness = 0.08;
+    mat.emissive.set(isFin || isLight ? '#d97706' : '#0f172a');
+    mat.emissiveIntensity = isFin || isLight ? 0.85 : 0.1;
+    clearcoat = 1.0;
+    iridescence = 0.62;
+    customEnvMap = 2.45;
+  } else if (species.modelPattern === 'rose_gold') {
+    mat.map = null;
+    mat.color.set(isLight ? '#ffe4e6' : isDark ? '#9f1239' : isFin ? '#fda4af' : '#fb7185');
+    mat.metalness = 0.82;
+    mat.roughness = 0.1;
+    mat.emissive.set('#e11d48');
+    mat.emissiveIntensity = isFin ? 0.45 : 0.18;
+    clearcoat = 1.0;
+    iridescence = 0.72;
+    customEnvMap = 2.3;
+  } else if (species.modelPattern === 'sunset_coral') {
+    mat.map = null;
+    mat.color.set(isLight ? '#fef08a' : isDark ? '#9a3412' : isFin ? '#fb7185' : '#f97316');
+    mat.metalness = 0.22;
+    mat.roughness = 0.14;
+    mat.emissive.set('#ea580c');
+    mat.emissiveIntensity = 0.18;
+    clearcoat = 0.95;
+    iridescence = 0.56;
+  } else if (species.modelPattern === 'cobalt_viper') {
+    mat.map = null;
+    mat.color.set(isLight ? '#bae6fd' : isDark ? '#0f172a' : isFin ? '#22d3ee' : '#2563eb');
+    mat.metalness = 0.64;
+    mat.roughness = 0.1;
+    mat.emissive.set('#0284c7');
+    mat.emissiveIntensity = isFin ? 0.75 : 0.24;
+    clearcoat = 1.0;
+    iridescence = 0.72;
+    customEnvMap = 2.2;
   } else {
     // Preserve native GLB material colors, enriched with vivid aquarium clarity, wet mucus clearcoat & pearlescence!
     const hsl = { h: 0, s: 0, l: 0 };
