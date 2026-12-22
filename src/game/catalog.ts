@@ -1841,43 +1841,43 @@ export const CASE_CATALOG: CaseDefinition[] = [
     id: 'starter_case',
     kind: 'fish',
     name: 'Mavi Resif Kasası',
-    subtitle: 'Başlangıç · Min. $320+ · Mor %30 · Kırmızı %10 · Sarı %1',
+    subtitle: 'Başlangıç · Min. $320+ · Yarısını kurtarır, sarı %1',
     price: 640,
     accentColor: '#38bdf8',
     accentDark: '#0369a1',
     minValueRatio: 0.5,
-    odds: { common: 0, rare: 59, epic: 30, legendary: 10, gold: 1 },
+    odds: { common: 0, rare: 82, epic: 15, legendary: 2, gold: 1 },
     dropPool: FISH_CATALOG.filter((f) => f.sellPrice >= 320 && !f.exclusiveCaseId).map((f) => f.id),
   },
   {
     id: 'predator_case',
     kind: 'fish',
     name: 'Kırmızı Avcı Kasası',
-    subtitle: 'İyi Seviye · Min. $1.000+ · Kırmızı %10 · Sarı %1',
+    subtitle: 'Orta-İyi · Min. $1,000+ · Karlı çıkışlar nadir, sarı %1',
     price: 2000,
     accentColor: '#ef4444',
     accentDark: '#991b1b',
     minValueRatio: 0.5,
-    odds: { common: 0, rare: 0, epic: 89, legendary: 10, gold: 1 },
+    odds: { common: 0, rare: 0, epic: 88, legendary: 11, gold: 1 },
     dropPool: FISH_CATALOG.filter((f) => f.sellPrice >= 1000 && !f.exclusiveCaseId).map((f) => f.id),
   },
   {
     id: 'apex_case',
     kind: 'fish',
     name: 'Kırmızı Megalodon Kasası',
-    subtitle: 'Güçlü Seri · Min. $2.500+ · Efsanevi %95 · Sarı %5',
+    subtitle: 'Güçlü Seri · Min. $2,500+ · Sarı %4 nadir',
     price: 5000,
     accentColor: '#dc2626',
     accentDark: '#7f1d1d',
     minValueRatio: 0.5,
-    odds: { common: 0, rare: 0, epic: 0, legendary: 95, gold: 5 },
+    odds: { common: 0, rare: 0, epic: 0, legendary: 96, gold: 4 },
     dropPool: FISH_CATALOG.filter((f) => f.sellPrice >= 2500 && !f.exclusiveCaseId).map((f) => f.id),
   },
   {
     id: 'golden_case',
     kind: 'fish',
     name: 'Sarı İmparator Kasası ★',
-    subtitle: 'En Nadir & Mükemmel · Min. $6.000+ · Sarı %15 ★',
+    subtitle: 'En Nadir & Mükemmel · Min. $6,000+ · Sarı %15 ★',
     price: 12000,
     accentColor: '#facc15',
     accentDark: '#854d0e',
@@ -1993,8 +1993,12 @@ export const WHEEL_SEGMENTS: WheelSegment[] = [
   { multiplier: 1000, label: '1000x★', color: '#a16207', weight: 0.1 },
 ];
 
-export const SHOP_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => !f.caseOnly);
-export const CASE_ONLY_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => Boolean(f.caseOnly));
+export const SHOP_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => !f.caseOnly).sort(
+  (a, b) => a.buyPrice - b.buyPrice
+);
+export const CASE_ONLY_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => Boolean(f.caseOnly)).sort(
+  (a, b) => a.sellPrice - b.sellPrice
+);
 
 export function getSpeciesById(id: string): FishSpecies {
   return SPECIES_MAP[id] ?? FISH_CATALOG[0];

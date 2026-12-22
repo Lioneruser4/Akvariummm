@@ -112,12 +112,21 @@ export function getCaseMinReturnValue(caseDef: CaseDefinition): number {
   return Math.min(...list.map((s) => s.sellPrice));
 }
 
-function pickInversePriceWeighted<T>(
+function pickValueBalancedWeighted<T>(
   list: T[],
   getPrice: (item: T) => number,
+  casePrice: number,
   rng: () => number
 ): T {
-  const weights = list.map((item) => 1 / Math.pow(Math.max(10, getPrice(item)), 1.35));
+  const weights = list.map((item) => {
+    const val = Math.max(10, getPrice(item));
+    const ratio = val / Math.max(1, casePrice);
+    // Items at/below case price recover ~50%-100% cleanly; items ABOVE case price drop off steeply!
+    if (ratio <= 1.0) {
+      return 1 / Math.pow(Math.max(0.45, ratio), 1.6);
+    }
+    return 1 / (Math.pow(ratio, 3.8) * 3.5);
+  });
   const total = weights.reduce((s, w) => s + w, 0);
   const roll = Math.min(0.999999, Math.max(0, rng())) * total;
   let acc = 0;
@@ -136,9 +145,9 @@ export function pickSpeciesForRarity(
   const eligible = getEligibleFishForCase(caseDef);
   const pool = eligible.filter((species) => species.rarity === rarity);
   if (pool.length > 0) {
-    return pickInversePriceWeighted(pool, (s) => s.sellPrice, rng);
+    return pickValueBalancedWeighted(pool, (s) => s.sellPrice, caseDef.price, rng);
   }
-  return pickInversePriceWeighted(eligible, (s) => s.sellPrice, rng);
+  return pickValueBalancedWeighted(eligible, (s) => s.sellPrice, caseDef.price, rng);
 }
 
 export function pickFoodForRarity(
@@ -149,9 +158,9 @@ export function pickFoodForRarity(
   const eligible = getEligibleFoodForCase(caseDef);
   const pool = eligible.filter((food) => food.rarity === rarity);
   if (pool.length > 0) {
-    return pickInversePriceWeighted(pool, (f) => f.packPrice, rng);
+    return pickValueBalancedWeighted(pool, (f) => f.packPrice, caseDef.price, rng);
   }
-  return pickInversePriceWeighted(eligible, (f) => f.packPrice, rng);
+  return pickValueBalancedWeighted(eligible, (f) => f.packPrice, caseDef.price, rng);
 }
 
 export function createCaseOpening(
@@ -911,6 +920,10 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       foodInventory: (obj.fi as Record<string, number>) ?? base.foodInventory,
       ownedDecorIds: Array.isArray(obj.od) ? (obj.od as string[]) : base.ownedDecorIds,
       activeDecorIds: Array.isArray(obj.ad) ? (obj.ad as string[]) : base.activeDecorIds,
+      decorTransforms:
+        obj.dt && typeof obj.dt === 'object'
+          ? (obj.dt as Record<string, { x: number; z: number; rotY: number }>)
+          : base.decorTransforms,
       muted: Boolean(obj.m),
     };
   }

@@ -149,13 +149,17 @@ export function MoneyWheelModal({
         soundEngine.playWheelStop();
         window.setTimeout(() => {
           if ((ticket.bonusSpins ?? 0) > 0) {
-            soundEngine.playBigWin();
-          } else if (ticket.multiplier >= 50) {
-            soundEngine.playJackpot();
-          } else if (ticket.multiplier >= 5) {
-            soundEngine.playBigWin();
+            soundEngine.playWheelWin('legendary');
+          } else if (ticket.multiplier >= 100) {
+            soundEngine.playWheelWin('gold');
+          } else if (ticket.multiplier >= 10) {
+            soundEngine.playWheelWin('legendary');
+          } else if (ticket.multiplier >= 3) {
+            soundEngine.playWheelWin('epic');
+          } else if (ticket.multiplier >= 1.5) {
+            soundEngine.playWheelWin('rare');
           } else if (ticket.multiplier > 0) {
-            soundEngine.playWheelWin();
+            soundEngine.playWheelWin('common');
           } else {
             soundEngine.playWheelLose();
           }

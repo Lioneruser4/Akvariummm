@@ -497,6 +497,7 @@ export function createAquarium3D(
   initialEggs: TankEgg[],
   initialCarcasses: TankCarcass[],
   initialDecorIds: string[],
+  initialDecorTransforms: Record<string, DecorTransform> | undefined,
   initialScreenState: GameScreenState
 ): Aquarium3DController {
   const isSoftwareGl = (() => {
@@ -572,74 +573,47 @@ export function createAquarium3D(
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  // Realistic backlit deep-aqua tropical aquarium backdrop with distant reef silhouettes & crisp sun shafts
+  // Crystal-clear sunlit tropical reef aquarium backdrop (bright, vivid, zero murky blobs)
   const createTankBackTex = (): THREE.CanvasTexture => {
     const c = document.createElement('canvas');
     c.width = 1024;
     c.height = 512;
     const ctx = c.getContext('2d')!;
     const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#5be7fa');
-    g.addColorStop(0.14, '#1cb8e0');
-    g.addColorStop(0.48, '#0b6fa6');
-    g.addColorStop(0.82, '#063d66');
-    g.addColorStop(1, '#042642');
+    g.addColorStop(0, '#72effc');
+    g.addColorStop(0.18, '#28c6eb');
+    g.addColorStop(0.52, '#0e85bd');
+    g.addColorStop(0.84, '#085185');
+    g.addColorStop(1, '#063861');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 1024, 512);
 
-    // Overhead LED canopy glow bloom onto rear glass
-    const led = ctx.createRadialGradient(512, 0, 24, 512, 24, 620);
-    led.addColorStop(0, 'rgba(245, 255, 255, 0.85)');
-    led.addColorStop(0.35, 'rgba(130, 236, 255, 0.36)');
+    // Smooth overhead daylight bloom across the whole upper glass
+    const led = ctx.createLinearGradient(0, 0, 0, 260);
+    led.addColorStop(0, 'rgba(240, 255, 255, 0.72)');
+    led.addColorStop(0.38, 'rgba(155, 244, 255, 0.28)');
     led.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = led;
-    ctx.fillRect(0, 0, 1024, 420);
+    ctx.fillRect(0, 0, 1024, 260);
 
-    // Diagonal crisp sun shafts streaming through the water
+    // Soft sunlit diagonal water rays
     ctx.save();
-    for (let i = 0; i < 8; i++) {
-      const bx = 70 + i * 124;
-      const beam = ctx.createLinearGradient(bx, 0, bx + 78, 490);
-      beam.addColorStop(0, 'rgba(240, 255, 250, 0.3)');
-      beam.addColorStop(0.46, 'rgba(145, 242, 255, 0.13)');
+    for (let i = 0; i < 7; i++) {
+      const bx = 60 + i * 145;
+      const beam = ctx.createLinearGradient(bx, 0, bx + 72, 460);
+      beam.addColorStop(0, 'rgba(245, 255, 255, 0.24)');
+      beam.addColorStop(0.45, 'rgba(165, 246, 255, 0.1)');
       beam.addColorStop(1, 'rgba(125, 228, 255, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(bx - 22, 0);
-      ctx.lineTo(bx + 30, 0);
-      ctx.lineTo(bx + 128, 512);
-      ctx.lineTo(bx - 48, 512);
+      ctx.moveTo(bx - 18, 0);
+      ctx.lineTo(bx + 36, 0);
+      ctx.lineTo(bx + 124, 512);
+      ctx.lineTo(bx - 42, 512);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
-
-    // Soft distant reef rock silhouettes for realistic aquarium depth!
-    ctx.fillStyle = 'rgba(4, 34, 56, 0.38)';
-    ctx.beginPath();
-    ctx.moveTo(0, 512);
-    ctx.lineTo(0, 392);
-    ctx.quadraticCurveTo(110, 345, 210, 398);
-    ctx.quadraticCurveTo(320, 445, 430, 412);
-    ctx.quadraticCurveTo(540, 378, 660, 425);
-    ctx.quadraticCurveTo(790, 340, 910, 388);
-    ctx.quadraticCurveTo(980, 365, 1024, 385);
-    ctx.lineTo(1024, 512);
-    ctx.closePath();
-    ctx.fill();
-
-    // Closer softer seagrass silhouettes along background edge
-    ctx.fillStyle = 'rgba(6, 52, 72, 0.32)';
-    for (let i = 0; i < 24; i++) {
-      const bx = 24 + (i / 23) * 976;
-      const bh = 60 + Math.sin(i * 1.9) * 38 + (i < 5 || i > 18 ? 60 : 0);
-      ctx.beginPath();
-      ctx.moveTo(bx - 9, 512);
-      ctx.quadraticCurveTo(bx - 16, 512 - bh * 0.55, bx + Math.sin(i) * 14, 512 - bh);
-      ctx.quadraticCurveTo(bx + 14, 512 - bh * 0.5, bx + 9, 512);
-      ctx.closePath();
-      ctx.fill();
-    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -722,23 +696,15 @@ export function createAquarium3D(
     opacity: 0.34,
   });
   const sideGlassMat = new THREE.MeshPhysicalMaterial({
-    color: '#a5f3fc',
+    color: '#bae6fd',
     transparent: true,
-    opacity: 0.15,
+    opacity: 0.11,
     roughness: 0.05,
-    metalness: 0.12,
+    metalness: 0.08,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const glassSheenMat = new THREE.MeshBasicMaterial({
-    color: '#e0faff',
-    transparent: true,
-    opacity: 0.055,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-  const hoodLedMat = new THREE.MeshBasicMaterial({ color: '#f0fdff' });
+  const hoodLedMat = new THREE.MeshBasicMaterial({ color: '#f4feff' });
   const hoodBlueLedMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
   const hoodAccentLedMat = new THREE.MeshBasicMaterial({ color: '#fde68a' });
   const backWallMat = new THREE.MeshBasicMaterial({
@@ -844,87 +810,67 @@ export function createAquarium3D(
     causticsP2.position.set(0, 0.12, CENTER_Z);
     tankShellGroup.add(causticsP2);
 
-    // 5. Shimmering animated water surface meniscus right beneath the LED fixture
+    // 5. Delicate translucent water surface shimmer right below the top rim
     const waterTop = new THREE.Mesh(
       new THREE.PlaneGeometry(W, TANK_DEPTH),
       new THREE.MeshBasicMaterial({
         map: waterSurfaceTex,
-        color: '#a5f3fc',
+        color: '#e0faff',
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     waterTop.rotation.x = Math.PI / 2;
-    waterTopBaseY = topY - 0.42;
+    waterTopBaseY = topY - 0.34;
     waterTop.position.set(0, waterTopBaseY, CENTER_Z);
     waterTopMesh = waterTop;
     tankShellGroup.add(waterTop);
 
-    // 6. Matte anodized dark-aluminum rectangular aquarium frame + sleek cabinet plinth + LED canopy
-    const thick = 0.48;
-    const bottomBarF = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.65, thick), frameMat);
-    bottomBarF.position.set(0, baseY - 0.1, FRONT_Z);
+    // 6. Sleek modern ultra-slim anodized aquarium trim + floating LED bar (maximizes clear glass view!)
+    const thick = 0.28;
+    const bottomBarF = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.34, thick), frameMat);
+    bottomBarF.position.set(0, baseY - 0.02, FRONT_Z);
     const bottomBarB = bottomBarF.clone();
     bottomBarB.position.z = BACK_Z;
-    const bottomBase = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.45, TANK_DEPTH + thick), frameMat);
-    bottomBase.position.set(0, baseY - 0.22, CENTER_Z);
-    const cabinetPlinth = new THREE.Mesh(
-      new THREE.BoxGeometry(W + thick * 2 + 0.8, 1.3, TANK_DEPTH + thick + 0.4),
-      cabinetMat
-    );
-    cabinetPlinth.position.set(0, baseY - 1.05, CENTER_Z);
-    tankShellGroup.add(bottomBarF, bottomBarB, bottomBase, cabinetPlinth);
+    const bottomBase = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.26, TANK_DEPTH + thick), cabinetMat);
+    bottomBase.position.set(0, baseY - 0.18, CENTER_Z);
+    tankShellGroup.add(bottomBarF, bottomBarB, bottomBase);
 
-    // Sleek overhead aluminum aquarium LED light fixture with triple diode strips
-    const topHood = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.72, TANK_DEPTH + thick), frameMat);
-    topHood.position.set(0, topY + 0.12, CENTER_Z);
-    const ledMain = new THREE.Mesh(new THREE.BoxGeometry(W - 1.0, 0.18, 1.25), hoodLedMat);
-    ledMain.position.set(0, topY - 0.25, CENTER_Z + 0.8);
-    const ledBlue = new THREE.Mesh(new THREE.BoxGeometry(W - 1.0, 0.15, 0.85), hoodBlueLedMat);
-    ledBlue.position.set(0, topY - 0.25, BACK_Z + 2.4);
-    const ledWarm = new THREE.Mesh(new THREE.BoxGeometry(W - 1.0, 0.13, 0.45), hoodAccentLedMat);
-    ledWarm.position.set(0, topY - 0.25, FRONT_Z - 1.6);
-    tankShellGroup.add(topHood, ledMain, ledBlue, ledWarm);
+    // Slim overhead floating LED light bar with continuous soft diode strips
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.3, thick + 0.1), frameMat);
+    topBar.position.set(0, topY, FRONT_Z);
+    const topBarBack = new THREE.Mesh(new THREE.BoxGeometry(W + thick * 2, 0.28, thick), frameMat);
+    topBarBack.position.set(0, topY, BACK_Z);
+    const ledFixture = new THREE.Mesh(new THREE.BoxGeometry(W - 0.8, 0.2, 2.2), frameMat);
+    ledFixture.position.set(0, topY + 0.16, CENTER_Z);
+    const ledMain = new THREE.Mesh(new THREE.BoxGeometry(W - 1.2, 0.09, 0.9), hoodLedMat);
+    ledMain.position.set(0, topY + 0.04, CENTER_Z + 0.45);
+    const ledBlue = new THREE.Mesh(new THREE.BoxGeometry(W - 1.2, 0.08, 0.55), hoodBlueLedMat);
+    ledBlue.position.set(0, topY + 0.04, CENTER_Z - 0.5);
+    const ledWarm = new THREE.Mesh(new THREE.BoxGeometry(W - 1.2, 0.06, 0.24), hoodAccentLedMat);
+    ledWarm.position.set(0, topY - 0.12, FRONT_Z - 0.22);
+    tankShellGroup.add(topBar, topBarBack, ledFixture, ledMain, ledBlue, ledWarm);
 
-    // Subtle glowing diode pods along the front hood bar so the lights are unmistakably visible!
-    const podGeo = new THREE.BoxGeometry(0.95, 0.14, 0.28);
-    const podCount = 7;
-    for (let i = 0; i < podCount; i++) {
-      const px = -W * 0.4 + (i / (podCount - 1)) * (W * 0.8);
-      const podMat = i % 3 === 1 ? hoodBlueLedMat : i % 3 === 2 ? hoodAccentLedMat : hoodLedMat;
-      const pod = new THREE.Mesh(podGeo, podMat);
-      pod.position.set(px, topY - 0.26, FRONT_Z - 0.52);
-      tankShellGroup.add(pod);
-    }
-
-    // 4 crisp corner vertical frame pillars + inner glass edge highlights
-    const pillarGeo = new THREE.BoxGeometry(thick, H + 0.8, thick);
+    // 4 crisp slim corner pillars + delicate inner glass silicone seams
+    const pillarGeo = new THREE.BoxGeometry(thick, H + 0.2, thick);
     for (const sx of [-1, 1]) {
       for (const sz of [BACK_Z, FRONT_Z]) {
         const p = new THREE.Mesh(pillarGeo, frameMat);
         p.position.set(sx * (W * 0.5 + thick * 0.5), baseY + H * 0.5, sz);
         tankShellGroup.add(p);
       }
-      const glowSeam = new THREE.Mesh(new THREE.BoxGeometry(0.08, H, 0.08), siliconeMat);
-      glowSeam.position.set(sx * (W * 0.5 - 0.02), baseY + H * 0.5, FRONT_Z - 0.04);
+      const glowSeam = new THREE.Mesh(new THREE.BoxGeometry(0.06, H, 0.06), siliconeMat);
+      glowSeam.position.set(sx * (W * 0.5 - 0.02), baseY + H * 0.5, FRONT_Z - 0.03);
       tankShellGroup.add(glowSeam);
     }
 
-    // Subtle crystal front-glass diagonal reflection sheen strips (gives real aquarium glass feel)
-    const sheen1 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, H * 1.15), glassSheenMat);
-    sheen1.position.set(-W * 0.34, baseY + H * 0.5, FRONT_Z - 0.05);
-    sheen1.rotation.z = -0.22;
-    const sheen2 = new THREE.Mesh(new THREE.PlaneGeometry(1.1, H * 1.15), glassSheenMat);
-    sheen2.position.set(W * 0.38, baseY + H * 0.5, FRONT_Z - 0.05);
-    sheen2.rotation.z = -0.22;
-    tankShellGroup.add(sheen1, sheen2);
-
-    // Crisp horizontal bottom & top glass waterline accent lines
-    const lineGeo = new THREE.BoxGeometry(W, 0.07, 0.07);
-    const waterLine = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.78 }));
-    waterLine.position.set(0, topY - 0.42, FRONT_Z - 0.02);
+    // Crisp horizontal bottom & top glass waterline accent lines (zero hazy stripes across the glass!)
+    const lineGeo = new THREE.BoxGeometry(W, 0.06, 0.06);
+    const waterLine = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.72 }));
+    waterLine.position.set(0, topY - 0.34, FRONT_Z - 0.02);
     const floorLine = new THREE.Mesh(lineGeo, siliconeMat);
     floorLine.position.set(0, 0.05, FRONT_Z - 0.02);
     tankShellGroup.add(waterLine, floorLine);
@@ -975,78 +921,78 @@ export function createAquarium3D(
   reefRim.position.set(0, 16, -14);
   scene.add(reefRim);
 
-  // Overhead aquarium LED fixture point lights (genuinely illuminate sand, corals, and reflective fish!)
-  const tankLedCenter = new THREE.PointLight('#e0faff', 38, 34, 1.4);
-  tankLedCenter.position.set(0, BOUNDS.maxY + 0.1, 0.5);
-  const tankLedLeft = new THREE.PointLight('#38bdf8', 24, 24, 1.5);
-  tankLedLeft.position.set(-9.5, BOUNDS.maxY - 0.4, -0.5);
-  const tankLedRight = new THREE.PointLight('#fde68a', 22, 24, 1.5);
-  tankLedRight.position.set(9.5, BOUNDS.maxY - 0.4, -0.5);
+  // Balanced crisp overhead aquarium LED point lights (zero harsh colored blotches)
+  const tankLedCenter = new THREE.PointLight('#f4feff', 22, 38, 1.35);
+  tankLedCenter.position.set(0, BOUNDS.maxY - 0.5, 0.8);
+  const tankLedLeft = new THREE.PointLight('#e0f7ff', 14, 30, 1.45);
+  tankLedLeft.position.set(-10.5, BOUNDS.maxY - 0.8, 0.2);
+  const tankLedRight = new THREE.PointLight('#fffbeb', 14, 30, 1.45);
+  tankLedRight.position.set(10.5, BOUNDS.maxY - 0.8, 0.2);
   scene.add(tankLedCenter, tankLedLeft, tankLedRight);
 
   let currentLightMode: AquariumLightMode = 'day';
   const applyLightMode = (mode: AquariumLightMode) => {
     currentLightMode = mode;
     if (mode === 'day') {
-      scene.background = new THREE.Color('#051c2c');
+      scene.background = new THREE.Color('#062133');
       backWallMat.color.set('#ffffff');
-      hemiLight.color.set('#e6fbff');
-      hemiLight.groundColor.set('#165a75');
-      hemiLight.intensity = 1.95;
-      sunKey.color.set('#fff7df');
-      sunKey.intensity = 3.0;
-      frontFill.intensity = 1.65;
-      reefRim.color.set('#67e8f9');
+      hemiLight.color.set('#ecfeff');
+      hemiLight.groundColor.set('#1a6582');
+      hemiLight.intensity = 2.05;
+      sunKey.color.set('#fff9e6');
+      sunKey.intensity = 2.85;
+      frontFill.intensity = 1.75;
+      reefRim.color.set('#7dd3fc');
       reefRim.intensity = 1.25;
-      tankLedCenter.color.set('#e0faff');
-      tankLedCenter.intensity = 38;
-      tankLedLeft.color.set('#38bdf8');
-      tankLedLeft.intensity = 24;
-      tankLedRight.color.set('#fde68a');
-      tankLedRight.intensity = 22;
-      hoodLedMat.color.set('#f0fdff');
-      hoodBlueLedMat.color.set('#38bdf8');
-      hoodAccentLedMat.color.set('#fde68a');
-      renderer.toneMappingExposure = 1.32;
+      tankLedCenter.color.set('#f4feff');
+      tankLedCenter.intensity = 22;
+      tankLedLeft.color.set('#e0f7ff');
+      tankLedLeft.intensity = 14;
+      tankLedRight.color.set('#fffbeb');
+      tankLedRight.intensity = 14;
+      hoodLedMat.color.set('#f4feff');
+      hoodBlueLedMat.color.set('#7dd3fc');
+      hoodAccentLedMat.color.set('#fef08a');
+      renderer.toneMappingExposure = 1.28;
     } else if (mode === 'reef') {
-      scene.background = new THREE.Color('#030f22');
-      backWallMat.color.set('#3b82f6');
-      hemiLight.color.set('#7dd3fc');
+      scene.background = new THREE.Color('#04152a');
+      backWallMat.color.set('#5fa8ff');
+      hemiLight.color.set('#93c5fd');
       hemiLight.groundColor.set('#1e1b4b');
-      hemiLight.intensity = 1.35;
-      sunKey.color.set('#38bdf8');
-      sunKey.intensity = 2.0;
-      frontFill.intensity = 0.95;
+      hemiLight.intensity = 1.45;
+      sunKey.color.set('#7dd3fc');
+      sunKey.intensity = 2.1;
+      frontFill.intensity = 1.15;
       reefRim.color.set('#a855f7');
-      reefRim.intensity = 1.9;
-      tankLedCenter.color.set('#22d3ee');
-      tankLedCenter.intensity = 46;
+      reefRim.intensity = 1.7;
+      tankLedCenter.color.set('#38bdf8');
+      tankLedCenter.intensity = 28;
       tankLedLeft.color.set('#818cf8');
-      tankLedLeft.intensity = 32;
-      tankLedRight.color.set('#38bdf8');
-      tankLedRight.intensity = 32;
+      tankLedLeft.intensity = 18;
+      tankLedRight.color.set('#22d3ee');
+      tankLedRight.intensity = 18;
       hoodLedMat.color.set('#38bdf8');
       hoodBlueLedMat.color.set('#6366f1');
       hoodAccentLedMat.color.set('#e879f9');
-      renderer.toneMappingExposure = 1.24;
+      renderer.toneMappingExposure = 1.22;
     } else {
       // Night moonlight showcase — lit houses, castles, Ferraris, pearl lamp & glowing fish SHINE!
-      scene.background = new THREE.Color('#020812');
-      backWallMat.color.set('#16314f');
+      scene.background = new THREE.Color('#020a16');
+      backWallMat.color.set('#1e3d5f');
       hemiLight.color.set('#60a5fa');
-      hemiLight.groundColor.set('#081526');
-      hemiLight.intensity = 0.85;
+      hemiLight.groundColor.set('#0a1a2e');
+      hemiLight.intensity = 0.95;
       sunKey.color.set('#93c5fd');
-      sunKey.intensity = 1.1;
-      frontFill.intensity = 0.55;
+      sunKey.intensity = 1.15;
+      frontFill.intensity = 0.65;
       reefRim.color.set('#38bdf8');
-      reefRim.intensity = 1.15;
+      reefRim.intensity = 1.1;
       tankLedCenter.color.set('#60a5fa');
-      tankLedCenter.intensity = 18;
+      tankLedCenter.intensity = 14;
       tankLedLeft.color.set('#818cf8');
-      tankLedLeft.intensity = 14;
+      tankLedLeft.intensity = 10;
       tankLedRight.color.set('#fde68a');
-      tankLedRight.intensity = 14;
+      tankLedRight.intensity = 10;
       hoodLedMat.color.set('#60a5fa');
       hoodBlueLedMat.color.set('#3b82f6');
       hoodAccentLedMat.color.set('#fbbf24');
@@ -1312,12 +1258,22 @@ export function createAquarium3D(
   };
 
   const pickTarget = (sim: SimFish) => {
-    sim.target.set(
-      BOUNDS.minX + 2 + Math.random() * (BOUNDS.maxX - BOUNDS.minX - 4),
-      BOUNDS.minY + 1 + Math.random() * (BOUNDS.maxY - BOUNDS.minY - 2),
-      BOUNDS.minZ + 1 + Math.random() * (BOUNDS.maxZ - BOUNDS.minZ - 2)
-    );
-    sim.wanderTimer = 3.5 + Math.random() * 4.5;
+    const spanX = BOUNDS.maxX - BOUNDS.minX - 2.8;
+    const minTravelX = spanX * 0.36;
+    // Deliberately sweep toward the opposite half of the tank so fish patrol edge-to-edge!
+    let tx = sim.pos.x;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const goRight = sim.pos.x < 0 ? Math.random() < 0.78 : Math.random() < 0.22;
+      const cand = goRight
+        ? Math.random() * (BOUNDS.maxX - 1.4)
+        : -Math.random() * (Math.abs(BOUNDS.minX) - 1.4);
+      tx = THREE.MathUtils.clamp(cand, BOUNDS.minX + 1.4, BOUNDS.maxX - 1.4);
+      if (Math.abs(tx - sim.pos.x) >= minTravelX) break;
+    }
+    const ty = BOUNDS.minY + 0.9 + Math.random() * (BOUNDS.maxY - BOUNDS.minY - 1.8);
+    const tz = BOUNDS.minZ + 0.8 + Math.random() * (BOUNDS.maxZ - BOUNDS.minZ - 1.6);
+    sim.target.set(tx, ty, tz);
+    sim.wanderTimer = 4.2 + Math.random() * 4.5;
   };
 
   function createTagEl(): HTMLDivElement {
@@ -1392,7 +1348,12 @@ export function createAquarium3D(
     return btn;
   }
 
+  let lastActiveDecorIds: string[] = initialDecorIds;
+  let lastDecorTransforms: Record<string, DecorTransform> | undefined = initialDecorTransforms;
+
   function syncDecorations(activeIds: string[], transforms?: Record<string, DecorTransform>) {
+    lastActiveDecorIds = activeIds;
+    lastDecorTransforms = transforms;
     const wanted = new Set(activeIds);
     for (const [id, inst] of decorMap.entries()) {
       if (!wanted.has(id)) {
@@ -2102,7 +2063,7 @@ export function createAquarium3D(
           speedMult = 1.56;
           fastMode = true;
         } else {
-          // Periodically pick a natural social behavior (pairs, 2-3 fish squads, group fights, chases)
+          // Mostly full-tank cruising (~56%); pairs & 2-3 squads are leader-driven so they sweep edge-to-edge instead of clumping in the middle!
           if (sim.socialTimer <= 0 || (sim.partnerUid && !fishMap.has(sim.partnerUid))) {
             sim.partnerUid = null;
             const roll = Math.random();
@@ -2120,76 +2081,84 @@ export function createAquarium3D(
               rivalFish = cachedFishArray.find((c) => c !== sim) ?? null;
             }
 
-            // Occasionally reassign into lively 2-3 fish squads
-            if (Math.random() < 0.25) {
+            if (Math.random() < 0.28) {
               const numSquads = Math.max(2, Math.min(5, Math.ceil(cachedFishArray.length / 2.5)));
               sim.squadId = Math.floor(Math.random() * numSquads);
             }
 
-            if (sameSpNeighbor && roll < 0.34) {
-              // Courting / Lover Pair!
+            if (sameSpNeighbor && roll < 0.16) {
+              // Courting / Lover Pair (only follower trails leader while leader cruises full tank!)
               sim.socialMode = 'pair';
               sim.partnerUid = sameSpNeighbor.data.uid;
-              sim.socialTimer = 7.5 + Math.random() * 6.5;
-            } else if (squadMate && roll < 0.56) {
-              // Swim in a cohesive 2-3 fish squad!
+              sim.socialTimer = 5.5 + Math.random() * 4.5;
+            } else if (squadMate && roll < 0.30) {
+              // Cohesive 2-3 fish mini-school patrol (leader swims edge-to-edge!)
               sim.socialMode = 'school';
               sim.partnerUid = squadMate.data.uid;
-              sim.socialTimer = 6.0 + Math.random() * 5.0;
-            } else if (rivalFish && roll < 0.72) {
-              // Playful chase
+              sim.socialTimer = 5.0 + Math.random() * 4.0;
+            } else if (rivalFish && roll < 0.38) {
+              // Quick playful chase burst
               sim.socialMode = 'chase';
               sim.partnerUid = rivalFish.data.uid;
-              sim.socialTimer = 3.0 + Math.random() * 2.5;
-            } else if (rivalFish && roll < 0.88) {
-              // 2-3 fish group fight / sparring skirmish!
+              sim.socialTimer = 2.4 + Math.random() * 1.6;
+            } else if (rivalFish && roll < 0.44) {
+              // Occasional lively 2-3 fish skirmish burst!
               sim.socialMode = 'group_fight';
               sim.partnerUid = rivalFish.data.uid;
-              sim.socialTimer = 3.8 + Math.random() * 2.8;
-              // Rally a squad mate into the same skirmish!
-              if (squadMate && Math.random() < 0.65 && squadMate.socialMode !== 'flee') {
+              sim.socialTimer = 2.8 + Math.random() * 1.8;
+              if (squadMate && Math.random() < 0.55 && squadMate.socialMode !== 'flee') {
                 squadMate.socialMode = 'group_fight';
                 squadMate.partnerUid = rivalFish.data.uid;
-                squadMate.socialTimer = 3.6;
+                squadMate.socialTimer = 2.6;
               }
             } else {
+              // Free full-tank roaming!
               sim.socialMode = 'wander';
-              sim.socialTimer = 3.8 + Math.random() * 4.2;
+              sim.socialTimer = 5.2 + Math.random() * 5.0;
+              pickTarget(sim);
             }
           }
 
           const partner = sim.partnerUid ? fishMap.get(sim.partnerUid) ?? null : null;
           if (partner && sim.socialMode === 'pair') {
-            // Graceful courting swim side-by-side with gentle figure-8 orbit + heart sparkle bubbles
-            const sideSign = fIdx % 2 === 0 ? 1 : -1;
-            const orbit = elapsed * 1.1 + fIdx;
-            const sep = Math.max(1.55, sp.scale * 0.78 + getSpeciesById(partner.data.speciesId).scale * 0.65);
-            _v3.set(
-              partner.pos.x + Math.cos(orbit) * sep * 0.75 * sideSign,
-              partner.pos.y + Math.sin(orbit * 1.4) * 0.45,
-              partner.pos.z + Math.sin(orbit) * 0.9
-            );
-            desiredTarget = _v3;
-            speedMult = 1.06;
-            if (sim.pos.distanceTo(partner.pos) < sep + 1.2 && sim.heartCooldown <= 0) {
-              sim.heartCooldown = 5.5 + Math.random() * 4.0;
+            // Leader actively swims across the entire aquarium; only the follower orbits gently beside them!
+            const isFollower = sim.data.uid > partner.data.uid;
+            if (isFollower) {
+              const orbit = elapsed * 0.9 + fIdx;
+              const sep = Math.max(1.65, sp.scale * 0.8 + getSpeciesById(partner.data.speciesId).scale * 0.65);
+              _v3.set(
+                partner.pos.x + Math.cos(orbit) * sep * 0.78,
+                partner.pos.y + Math.sin(orbit * 1.2) * 0.42,
+                partner.pos.z + Math.sin(orbit) * 0.85
+              );
+              desiredTarget = _v3;
+              speedMult = 1.12;
+            } else {
+              speedMult = 1.06;
+            }
+            if (sim.pos.distanceTo(partner.pos) < 3.4 && sim.heartCooldown <= 0) {
+              sim.heartCooldown = 6.0 + Math.random() * 4.5;
               _v2.copy(sim.pos).lerp(partner.pos, 0.5);
               emitBurst3D(_v2, '#f472b6', 3);
             }
           } else if (partner && sim.socialMode === 'school') {
-            // Tight cohesive 2-3 fish mini-school patrol
-            const slot = (fIdx % 3) - 1;
-            const sep = Math.max(1.75, sp.scale * 0.85 + 0.9);
-            _v3.set(
-              partner.pos.x + slot * sep * 0.9,
-              partner.pos.y + Math.sin(elapsed * 1.2 + fIdx) * 0.55,
-              partner.pos.z + (fIdx % 2 === 0 ? 0.9 : -0.9)
-            );
-            desiredTarget = _v3;
-            speedMult = 1.08;
+            const isFollower = sim.data.uid > partner.data.uid;
+            if (isFollower) {
+              const slot = (fIdx % 3) - 1;
+              const sep = Math.max(2.0, sp.scale * 0.9 + 1.05);
+              _v3.set(
+                partner.pos.x + slot * sep * 1.05,
+                partner.pos.y + Math.sin(elapsed * 1.0 + fIdx) * 0.65,
+                partner.pos.z + (fIdx % 2 === 0 ? 1.0 : -1.0)
+              );
+              desiredTarget = _v3;
+              speedMult = 1.12;
+            } else {
+              speedMult = 1.1;
+            }
           } else if (partner && sim.socialMode === 'chase') {
             desiredTarget = partner.pos;
-            speedMult = 1.42;
+            speedMult = 1.44;
             fastMode = true;
             if (sim.pos.distanceTo(partner.pos) < 2.2 && sim.sparBurstCooldown <= 0) {
               sim.sparBurstCooldown = 2.4;
@@ -2340,8 +2309,8 @@ export function createAquarium3D(
     clampPan();
   }
 
-  // Initial sync
-  syncDecorations(initialDecorIds);
+  // Initial sync (including persisted decor transforms so moved items appear right where placed on reload!)
+  syncDecorations(initialDecorIds, initialDecorTransforms);
   syncFish(initialFish);
   syncEggs(initialEggs);
   syncCarcasses(initialCarcasses);
@@ -2436,6 +2405,7 @@ export function createAquarium3D(
       BOUNDS.maxX = halfWidth;
       BOUNDS.maxY = maxY;
       rebuildTankShell(halfWidth, maxY);
+      syncDecorations(lastActiveDecorIds, lastDecorTransforms);
       defaultZ = computeFitDistance(width, height);
       controls.maxDistance = Math.max(defaultZ * 1.38, 85);
       if (camera.position.z > controls.maxDistance) {

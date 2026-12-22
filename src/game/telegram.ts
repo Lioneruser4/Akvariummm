@@ -14,12 +14,22 @@ interface TelegramCloudStorage {
   setItem: (key: string, value: string, cb?: (err: Error | null, ok?: boolean) => void) => void;
 }
 
+interface TelegramInset {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+}
+
 interface TelegramWebApp {
   initData?: string;
   initDataUnsafe?: { user?: TelegramUser };
   platform?: string;
   version?: string;
+  safeAreaInset?: TelegramInset;
+  contentSafeAreaInset?: TelegramInset;
   isVersionAtLeast?: (version: string) => boolean;
+  onEvent?: (eventType: string, cb: () => void) => void;
   ready?: () => void;
   expand?: () => void;
   requestFullscreen?: () => void;
@@ -54,6 +64,26 @@ export function isRunningInTelegram(): boolean {
   return Boolean(wa && (wa.initDataUnsafe?.user?.id || (wa.initData && wa.initData.length > 0)));
 }
 
+function applyTelegramInsets(wa: TelegramWebApp): void {
+  try {
+    const root = document.documentElement;
+    const safeTop = Math.max(0, wa.safeAreaInset?.top ?? 0);
+    const contentTop = Math.max(0, wa.contentSafeAreaInset?.top ?? 0);
+    const safeBottom = Math.max(0, wa.safeAreaInset?.bottom ?? 0);
+    const contentBottom = Math.max(0, wa.contentSafeAreaInset?.bottom ?? 0);
+    const isLandscape = window.innerWidth > window.innerHeight;
+    const inTg = isRunningInTelegram();
+    const minTgTop = inTg ? (isLandscape ? 46 : 62) : 0;
+    const minTgBottom = inTg ? (isLandscape ? 8 : 12) : 0;
+    const totalTop = Math.max(minTgTop, safeTop + contentTop);
+    const totalBottom = Math.max(minTgBottom, safeBottom + contentBottom);
+    root.style.setProperty('--tg-top-inset', `${Math.round(totalTop)}px`);
+    root.style.setProperty('--tg-bottom-inset', `${Math.round(totalBottom)}px`);
+  } catch {
+    // ignore
+  }
+}
+
 export function initTelegramViewport(): void {
   const wa = getTelegramWebApp();
   if (wa) {
@@ -73,6 +103,12 @@ export function initTelegramViewport(): void {
       if (supports('8.0')) {
         wa.requestFullscreen?.();
       }
+      applyTelegramInsets(wa);
+      wa.onEvent?.('safeAreaChanged', () => applyTelegramInsets(wa));
+      wa.onEvent?.('contentSafeAreaChanged', () => applyTelegramInsets(wa));
+      wa.onEvent?.('viewportChanged', () => applyTelegramInsets(wa));
+      wa.onEvent?.('fullscreenChanged', () => applyTelegramInsets(wa));
+      window.addEventListener('resize', () => applyTelegramInsets(wa));
     } catch {
       // safe fallback for older Telegram clients
     }

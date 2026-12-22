@@ -146,7 +146,7 @@ export function CaseOpeningModal({
                   ? t.wheelSpinning
                   : `${winnerRarity.csLabel} · ${winnerRarity.label}`}
                 {' · '}
-                <span className="text-emerald-300 font-semibold">Min. %80 Değer</span>
+                <span className="text-emerald-300 font-semibold">Min. %50 Değer</span>
               </p>
             </div>
           </div>

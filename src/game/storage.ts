@@ -135,6 +135,7 @@ export function saveGameSync(state: GameSaveData): void {
       fi: state.foodInventory,
       od: state.ownedDecorIds,
       ad: state.activeDecorIds,
+      dt: state.decorTransforms,
       m: state.muted,
     });
     void writeTelegramCloud(key, compact);

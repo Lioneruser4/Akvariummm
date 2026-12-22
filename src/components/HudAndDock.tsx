@@ -828,7 +828,7 @@ export function HudAndDock({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {DECOR_CATALOG.map((d) => {
+                    {[...DECOR_CATALOG].sort((a, b) => a.price - b.price).map((d) => {
                       const r = RARITIES[d.rarity];
                       const owned = save.ownedDecorIds.includes(d.id);
                       const active = save.activeDecorIds.includes(d.id);
@@ -903,7 +903,7 @@ export function HudAndDock({
               {/* CASES TAB (Fish + Food Cases) */}
               {activeTab === 'cases' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {CASE_CATALOG.map((caseDef) => {
+                  {[...CASE_CATALOG].sort((a, b) => a.price - b.price).map((caseDef) => {
                     const stats = getCaseDropStats(caseDef.id);
                     const canAfford = save.balance >= caseDef.price;
                     return (

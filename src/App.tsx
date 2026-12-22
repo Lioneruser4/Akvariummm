@@ -337,6 +337,7 @@ export default function App() {
       saveRef.current.eggs,
       saveRef.current.carcasses,
       saveRef.current.activeDecorIds,
+      saveRef.current.decorTransforms,
       screenRef.current
     );
     sceneRef.current = ctrl;
