@@ -167,7 +167,7 @@ export interface TankEgg {
 export interface TankCarcass {
   uid: string;
   speciesId: string;
-  cause: 'shark' | 'starvation';
+  cause: 'shark' | 'starvation' | 'fight';
   growth: number;
   x: number; // normalized 0.12..0.88
   y: number; // world Y offset 0..1
@@ -250,6 +250,5 @@ export interface GameSaveData {
   lastWheelSpinAt?: number;
   wheelFreeSpins?: number;
   wheelFreeSpinBet?: number;
-  btmusiqiRewardClaimed?: boolean;
   qualityMode?: 'auto' | 'low' | 'high';
 }

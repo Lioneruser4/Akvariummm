@@ -10,9 +10,14 @@ interface LoadingScreenProps {
 }
 
 export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps) {
-  const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const barFillRef = useRef<HTMLDivElement | null>(null);
+  const pctTextRef = useRef<HTMLSpanElement | null>(null);
+  const statusTextRef = useRef<HTMLSpanElement | null>(null);
+  const doneCalledRef = useRef(false);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   // Real animated 3D swimming fish on the loading screen!
   useEffect(() => {
@@ -174,21 +179,43 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
   useEffect(() => {
     const start = performance.now();
     let raf = 0;
+    let holdTimer = 0;
+    let fadeTimer = 0;
+    const safeDuration = Math.max(800, durationMs);
+    if (barFillRef.current) barFillRef.current.style.transform = 'scaleX(0)';
+    if (pctTextRef.current) pctTextRef.current.textContent = '0%';
+    if (statusTextRef.current) statusTextRef.current.textContent = 'Yükleniyor...';
+
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / durationMs);
-      setProgress(p);
+      const elapsedMs = now - start;
+      const p = Math.min(1, Math.max(0, elapsedMs / safeDuration));
+      const pct = Math.min(100, Math.round(p * 100));
+      if (barFillRef.current) barFillRef.current.style.transform = `scaleX(${p})`;
+      if (pctTextRef.current) pctTextRef.current.textContent = `${pct}%`;
       if (p < 1) {
         raf = requestAnimationFrame(tick);
       } else {
-        setFading(true);
-        window.setTimeout(onDone, 320);
+        if (barFillRef.current) barFillRef.current.style.transform = 'scaleX(1)';
+        if (pctTextRef.current) pctTextRef.current.textContent = '100%';
+        if (statusTextRef.current) statusTextRef.current.textContent = 'Hazır!';
+        holdTimer = window.setTimeout(() => {
+          setFading(true);
+          fadeTimer = window.setTimeout(() => {
+            if (!doneCalledRef.current) {
+              doneCalledRef.current = true;
+              onDoneRef.current();
+            }
+          }, 300);
+        }, 160);
       }
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [durationMs, onDone]);
-
-  const pct = Math.round(progress * 100);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(holdTimer);
+      window.clearTimeout(fadeTimer);
+    };
+  }, [durationMs]);
 
   return (
     <div
@@ -232,17 +259,20 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
           style={{ backgroundColor: 'rgba(3, 18, 30, 0.78)' }}
         >
           <div
-            className="h-full rounded-full transition-[width] duration-75"
+            ref={barFillRef}
+            className="h-full w-full rounded-full"
             style={{
-              width: `${pct}%`,
+              transform: 'scaleX(0)',
+              transformOrigin: 'left center',
+              willChange: 'transform',
               background: 'linear-gradient(90deg, #38bdf8 0%, #22d3ee 50%, #fde047 100%)',
               boxShadow: '0 0 14px rgba(56, 189, 248, 0.7)',
             }}
           />
         </div>
         <div className="mt-2 flex items-center justify-between text-[11px] font-mono-num font-bold text-sky-200/80">
-          <span>{pct < 100 ? 'Yükleniyor...' : 'Hazır!'}</span>
-          <span className="text-[#fde047]">{pct}%</span>
+          <span ref={statusTextRef}>Yükleniyor...</span>
+          <span ref={pctTextRef} className="text-[#fde047]">0%</span>
         </div>
       </div>
     </div>

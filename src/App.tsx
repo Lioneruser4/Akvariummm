@@ -5,18 +5,17 @@ import { HudAndDock } from './components/HudAndDock';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MoneyWheelModal, WheelSpinTicket } from './components/MoneyWheelModal';
 import { TitleScreen } from './components/TitleScreen';
-import { Aquarium3DController, createAquarium3D } from './game/aquarium3d';
+import { Aquarium3DController, AquariumLightMode, createAquarium3D } from './game/aquarium3d';
 import { soundEngine } from './game/audio';
 import { formatCoins, getCaseById, getDecorById, getFoodById, getSpeciesById, getTankTier } from './game/catalog';
 import { LangCode, detectLanguage, getText } from './game/i18n';
 import {
-  MAX_TANK_EGGS,
+  applyFishFightDamage,
   applyRealTimeElapsed,
   applySharkAttack,
   buyDecor,
   buyFish,
   buyFoodPack,
-  claimBtmusiqiWheelBonus,
   claimFreeStarterPack,
   consumeFoodUnit,
   createCaseOpening,
@@ -25,7 +24,6 @@ import {
   discardCarcass,
   feedFishWithFood,
   getFishSellValue,
-  getWheelCooldownLeftMs,
   hatchEgg,
   sanitizeSaveData,
   sellAllEggs,
@@ -36,13 +34,10 @@ import {
   upgradeTank,
 } from './game/rules';
 import {
-  checkBtmusiqiClaimedAsync,
   createLocalProfile,
-  isBtmusiqiClaimedPersistent,
   loadBestStoredSave,
   loadGameSync,
   loadLocalProfileSync,
-  markBtmusiqiClaimedPersistent,
   requestPersistentStorage,
   saveGameSync,
   saveProfilePermanent,
@@ -85,12 +80,12 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<DockTab>('none');
   const [dockHidden, setDockHidden] = useState(false);
   const [feedMode, setFeedMode] = useState(false);
+  const [lightMode, setLightMode] = useState<AquariumLightMode>('day');
   const [selectedFishUid, setSelectedFishUid] = useState<string | null>(null);
   const [decorEditMode, setDecorEditMode] = useState(false);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const [activeCase, setActiveCase] = useState<CaseOpeningResult | null>(null);
   const [wheelOpen, setWheelOpen] = useState(false);
-  const [wheelNowMs, setWheelNowMs] = useState(() => Date.now());
   const [showLoading, setShowLoading] = useState(true);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
@@ -133,12 +128,6 @@ export default function App() {
         // ignore corrupt backup
       }
     });
-
-    void checkBtmusiqiClaimedAsync(initialProfile?.id).then((claimed) => {
-      if (claimed) {
-        setSave((prev) => (prev.btmusiqiRewardClaimed ? prev : { ...prev, btmusiqiRewardClaimed: true }));
-      }
-    });
   }, [initialProfile]);
 
   // Unlock & preload all real MP3 sound effects on first user interaction (iOS / Telegram WebView / Desktop)
@@ -173,13 +162,6 @@ export default function App() {
     const timer = window.setTimeout(() => setShowRotateHint(false), 5000);
     return () => window.clearTimeout(timer);
   }, [isPortraitMobile]);
-
-  useEffect(() => {
-    if (!wheelOpen) return;
-    setWheelNowMs(Date.now());
-    const id = window.setInterval(() => setWheelNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [wheelOpen]);
 
   // Permanent sync on every save state change
   useEffect(() => {
@@ -262,6 +244,19 @@ export default function App() {
     [showToast]
   );
 
+  const handleFishFight = useCallback(
+    (attackerUid: string, victimUid: string) => {
+      const res = applyFishFightDamage(saveRef.current, attackerUid, victimUid);
+      setSave(res.state);
+      if (res.killed) {
+        soundEngine.playFishDied();
+        setSelectedFishUid((prev) => (prev === victimUid ? null : prev));
+        showToast(`${getSpeciesById(res.killed.speciesId).name} kavgada ağır yaralanıp öldü!`);
+      }
+    },
+    [showToast]
+  );
+
   const handleDecorSelectInWorld = useCallback((decorId: string | null) => {
     setSelectedDecorId(decorId);
   }, []);
@@ -334,6 +329,7 @@ export default function App() {
         onWaterTapFeed: handleWaterTapFeed,
         onFishFedWithFood: handleFishFedWithFood,
         onSharkAttack: handleSharkAttack,
+        onFishFight: handleFishFight,
         onDecorSelect: handleDecorSelectInWorld,
         onDecorMove: handleDecorMoveInWorld,
       },
@@ -355,6 +351,7 @@ export default function App() {
     handleWaterTapFeed,
     handleFishFedWithFood,
     handleSharkAttack,
+    handleFishFight,
     handleDecorSelectInWorld,
     handleDecorMoveInWorld,
   ]);
@@ -382,6 +379,10 @@ export default function App() {
   useEffect(() => {
     sceneRef.current?.setSelectedFish(selectedFishUid);
   }, [selectedFishUid]);
+
+  useEffect(() => {
+    sceneRef.current?.setLightMode(lightMode);
+  }, [lightMode]);
 
   useEffect(() => {
     const tier = getTankTier(save.tankLevel);
@@ -635,7 +636,6 @@ export default function App() {
         wheelFreeSpins: res.state.wheelFreeSpins,
         wheelFreeSpinBet: res.state.wheelFreeSpinBet,
       }));
-      setWheelNowMs(now);
       return {
         segmentIndex: res.segmentIndex,
         multiplier: res.multiplier,
@@ -653,34 +653,19 @@ export default function App() {
     setSave((prev) => ({ ...prev, balance: prev.balance + ticket.winAmount }));
   }, []);
 
-  const wheelCooldownLeftMs = useMemo(
-    () => getWheelCooldownLeftMs(save, wheelNowMs),
-    [save, wheelNowMs]
-  );
-
-  const btmusiqiClaimed = useMemo(
-    () => Boolean(save.btmusiqiRewardClaimed || isBtmusiqiClaimedPersistent(save.profile?.id)),
-    [save.btmusiqiRewardClaimed, save.profile?.id]
-  );
-
-  const handleClaimBtmusiqi = useCallback(
-    (bet: number) => {
-      if (saveRef.current.btmusiqiRewardClaimed || isBtmusiqiClaimedPersistent(saveRef.current.profile?.id)) {
-        showToast('Bu ödül zaten 1 kez alındı!');
-        return;
-      }
-      const res = claimBtmusiqiWheelBonus(saveRef.current, bet);
-      if (!res.ok) {
-        showToast(res.error);
-        return;
-      }
-      markBtmusiqiClaimedPersistent(saveRef.current.profile?.id);
-      setSave(res.state);
-      soundEngine.playBigWin();
-      showToast('@btmusiqi bonusu: 5 bedava çark eklendi!');
-    },
-    [showToast]
-  );
+  const handleCycleLightMode = useCallback(() => {
+    setLightMode((prev) => {
+      const next: AquariumLightMode = prev === 'day' ? 'reef' : prev === 'reef' ? 'night' : 'day';
+      showToast(
+        next === 'day'
+          ? 'Akvaryum Işığı: Günışığı'
+          : next === 'reef'
+          ? 'Akvaryum Işığı: Resif Mavisi LED'
+          : 'Akvaryum Işığı: Gece LED'
+      );
+      return next;
+    });
+  }, [showToast]);
 
   const selectedFish = useMemo(
     () => save.fish.find((f) => f.uid === selectedFishUid) ?? null,
@@ -734,6 +719,7 @@ export default function App() {
           activeTab={activeTab}
           dockHidden={dockHidden}
           feedMode={feedMode}
+          lightMode={lightMode}
           selectedFish={selectedFish}
           onSelectTab={(tab) => {
             if (tab !== 'none') {
@@ -752,6 +738,7 @@ export default function App() {
               return next;
             });
           }}
+          onCycleLightMode={handleCycleLightMode}
           onOpenWheel={() => setWheelOpen(true)}
           onRescueStarterFish={handleRescueStarterFish}
           onUpgradeTank={handleUpgradeTank}
@@ -865,11 +852,8 @@ export default function App() {
         <MoneyWheelModal
           balance={save.balance}
           lang={lang}
-          cooldownLeftMs={wheelCooldownLeftMs}
           freeSpins={save.wheelFreeSpins ?? 0}
           freeSpinBet={save.wheelFreeSpinBet ?? 100}
-          btmusiqiClaimed={btmusiqiClaimed}
-          onClaimBtmusiqi={handleClaimBtmusiqi}
           onRequestSpin={handleWheelRequestSpin}
           onRevealWin={handleWheelRevealWin}
           onClose={() => setWheelOpen(false)}

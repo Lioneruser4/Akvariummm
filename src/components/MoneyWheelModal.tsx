@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Disc3, Gift, Send, Sparkles, X } from 'lucide-react';
+import { Disc3, Sparkles, X } from 'lucide-react';
 import { soundEngine } from '../game/audio';
 import { WHEEL_SEGMENTS, formatCoins } from '../game/catalog';
 import { LangCode, getText } from '../game/i18n';
-import { openTelegramChannel } from '../game/telegram';
 import { CoinSvg } from './FishPreviewIcon';
 
 export interface WheelSpinTicket {
@@ -18,21 +17,11 @@ export interface WheelSpinTicket {
 interface MoneyWheelModalProps {
   balance: number;
   lang: LangCode;
-  cooldownLeftMs: number;
   freeSpins: number;
   freeSpinBet: number;
-  btmusiqiClaimed: boolean;
-  onClaimBtmusiqi: (bet: number) => void;
   onRequestSpin: (bet: number) => WheelSpinTicket | null;
   onRevealWin: (ticket: WheelSpinTicket) => void;
   onClose: () => void;
-}
-
-function formatCooldown(ms: number): string {
-  const totalSec = Math.max(0, Math.ceil(ms / 1000));
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
 const SLICE_COUNT = WHEEL_SEGMENTS.length; // 16
@@ -62,11 +51,8 @@ function describeSlicePath(cx: number, cy: number, r: number, startAngle: number
 export function MoneyWheelModal({
   balance,
   lang,
-  cooldownLeftMs,
   freeSpins,
   freeSpinBet,
-  btmusiqiClaimed,
-  onClaimBtmusiqi,
   onRequestSpin,
   onRevealWin,
   onClose,
@@ -77,7 +63,6 @@ export function MoneyWheelModal({
   const [spinning, setSpinning] = useState(false);
   const [pointerBounce, setPointerBounce] = useState(false);
   const [lastResult, setLastResult] = useState<WheelSpinTicket | null>(null);
-  const [channelStep, setChannelStep] = useState<'idle' | 'ready'>('idle');
 
   const rafRef = useRef<number>(0);
   const rotationRef = useRef(0);
@@ -88,7 +73,6 @@ export function MoneyWheelModal({
   }, []);
 
   const hasFreeSpin = freeSpins > 0;
-  const onCooldown = !hasFreeSpin && cooldownLeftMs > 0;
   const safeBet = hasFreeSpin ? Math.max(10, freeSpinBet) : Math.max(0, Math.min(Math.round(bet), balance));
 
   const slices = useMemo(() => {
@@ -120,7 +104,7 @@ export function MoneyWheelModal({
   }, []);
 
   const handleSpin = () => {
-    if (spinning || onCooldown || (!hasFreeSpin && safeBet <= 0)) return;
+    if (spinning || (!hasFreeSpin && safeBet <= 0)) return;
     const ticket = onRequestSpin(safeBet);
     if (!ticket) return;
 
@@ -370,7 +354,7 @@ export function MoneyWheelModal({
                     <button
                       key={amt}
                       type="button"
-                      disabled={spinning || hasFreeSpin || onCooldown || !affordable}
+                      disabled={spinning || hasFreeSpin || !affordable}
                       onClick={() => {
                         soundEngine.playTap();
                         setBet(amt);
@@ -391,7 +375,7 @@ export function MoneyWheelModal({
                 })}
                 <button
                   type="button"
-                  disabled={spinning || hasFreeSpin || onCooldown || balance <= 0}
+                  disabled={spinning || hasFreeSpin || balance <= 0}
                   onClick={() => {
                     soundEngine.playTap();
                     setBet(balance);
@@ -440,19 +424,15 @@ export function MoneyWheelModal({
                 soundEngine.playTap();
                 handleSpin();
               }}
-              disabled={spinning || onCooldown || (!hasFreeSpin && safeBet <= 0)}
+              disabled={spinning || (!hasFreeSpin && safeBet <= 0)}
               className="w-full min-h-[54px] py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg text-[#041824] border border-[#fef08a]/80 active:scale-[0.98] disabled:opacity-45 transition-all cursor-pointer inline-flex items-center justify-center gap-2"
               style={{
                 background: hasFreeSpin
                   ? 'linear-gradient(180deg, #4ade80 0%, #059669 100%)'
-                  : onCooldown
-                  ? 'linear-gradient(180deg, #334155 0%, #1e293b 100%)'
                   : 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
-                color: onCooldown ? '#cbd5e1' : '#041824',
+                color: '#041824',
                 boxShadow: hasFreeSpin
                   ? '0 10px 26px rgba(16,185,129,0.38)'
-                  : onCooldown
-                  ? 'none'
                   : '0 10px 26px rgba(245,183,39,0.34), inset 0 1px 0 rgba(255,255,255,0.55)',
               }}
             >
@@ -461,8 +441,6 @@ export function MoneyWheelModal({
                 ? t.wheelSpinning
                 : hasFreeSpin
                 ? `ÜCRETSİZ DÖNDÜR (${freeSpins})`
-                : onCooldown
-                ? `Bekle · ${formatCooldown(cooldownLeftMs)}`
                 : `${t.wheelSpin} · ${formatCoins(safeBet)}`}
             </button>
 
@@ -514,56 +492,6 @@ export function MoneyWheelModal({
             <p className="text-[11px] sm:text-xs text-sky-200/75 text-center leading-snug">
               {t.wheelRuleNote}
             </p>
-
-            {/* One-Time Channel Bonus: t.me/btmusiqi -> 5 Free Spins */}
-            {btmusiqiClaimed ? (
-              <div className="rounded-2xl px-3.5 py-2.5 border border-emerald-400/35 bg-emerald-950/40 flex items-center justify-center gap-2 text-xs font-bold text-emerald-300">
-                <Check className="w-4 h-4 shrink-0" />
-                <span>@btmusiqi 5 bedava dönüş ödülü alındı</span>
-              </div>
-            ) : (
-              <div
-                className="rounded-2xl p-3 border border-[#38bdf8]/40 flex flex-col gap-2"
-                style={{ background: 'linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(16,185,129,0.12) 100%)' }}
-              >
-                <div className="flex items-center gap-2 text-xs font-bold text-white">
-                  <Gift className="w-4 h-4 text-[#fde047] shrink-0" />
-                  <span>@btmusiqi kanalına katıl · <strong className="text-[#fde047]">5 Bedava Çark!</strong></span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      openTelegramChannel('https://t.me/btmusiqi');
-                      setChannelStep('ready');
-                    }}
-                    className="flex-1 py-2 rounded-xl text-xs font-extrabold bg-[#0ea5e9] hover:bg-[#38bdf8] text-[#041824] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    t.me/btmusiqi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClaimBtmusiqi(Math.max(100, safeBet));
-                    }}
-                    className="flex-1 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                    style={{
-                      background: channelStep === 'ready'
-                        ? 'linear-gradient(180deg, #4ade80 0%, #059669 100%)'
-                        : 'rgba(255,255,255,0.14)',
-                      color: channelStep === 'ready' ? '#041824' : '#e2f4ff',
-                    }}
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    {channelStep === 'ready' ? '5 Spin Al' : 'Aboneyim'}
-                  </button>
-                </div>
-                <div className="text-[10px] text-sky-200/70 text-center">
-                  Kanalda zaten olanlar da alabilir · Sadece 1 kez verilir.
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

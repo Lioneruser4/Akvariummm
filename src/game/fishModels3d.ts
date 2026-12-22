@@ -427,7 +427,7 @@ export function buildFishRig(
 /**
  * Applies a realistic half-eaten / lifeless carcass look to a dead fish rig.
  */
-export function styleRigAsCarcass(rig: FishRigInstance, cause: 'shark' | 'starvation'): void {
+export function styleRigAsCarcass(rig: FishRigInstance, cause: 'shark' | 'starvation' | 'fight'): void {
   rig.root.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const m = obj as THREE.Mesh;
@@ -438,8 +438,10 @@ export function styleRigAsCarcass(rig: FishRigInstance, cause: 'shark' | 'starva
           const hsl = { h: 0, s: 0, l: 0 };
           sm.color.getHSL(hsl);
           sm.color.setHSL(hsl.h, hsl.s * 0.28, Math.max(0.32, hsl.l * 0.78));
-          sm.emissive = new THREE.Color(cause === 'shark' ? '#7f1d1d' : '#1e293b');
-          sm.emissiveIntensity = cause === 'shark' ? 0.35 : 0.12;
+          sm.emissive = new THREE.Color(
+            cause === 'shark' ? '#7f1d1d' : cause === 'fight' ? '#881337' : '#1e293b'
+          );
+          sm.emissiveIntensity = cause === 'shark' ? 0.35 : cause === 'fight' ? 0.22 : 0.12;
           sm.roughness = 0.85;
           sm.metalness = 0.0;
           sm.needsUpdate = true;

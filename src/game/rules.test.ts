@@ -11,13 +11,12 @@ import {
   getSpeciesById,
 } from './catalog';
 import {
+  applyFishFightDamage,
   applyRealTimeElapsed,
   applySharkAttack,
-  BTMUSIQI_FREE_SPINS_BONUS,
   buyDecor,
   buyFish,
   buyFoodPack,
-  claimBtmusiqiWheelBonus,
   claimFreeStarterPack,
   createCaseOpening,
   createFishInstance,
@@ -174,14 +173,26 @@ test('case-exclusive fish cannot be bought in shop and free 5-fish rescue works 
   }
 });
 
-test('tank upgrades increase capacity and money wheel enforces 16 slices, 1h cooldown, 5SPIN, and non-consecutive zeros', () => {
+test('tank upgrades increase capacity and unlimited money wheel enforces exact odds, 5SPIN, and non-consecutive zeros', () => {
   assert.equal(WHEEL_SEGMENTS.length, 16);
+  assert.equal(WHEEL_COOLDOWN_MS, 0);
   assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 0 && !w.bonusSpins).length, 3);
   assert.equal(WHEEL_SEGMENTS.filter((w) => w.bonusSpins === 5).length, 1);
   assert.equal(WHEEL_SEGMENTS.filter((w) => w.multiplier === 100).length, 1);
 
-  const weightSum = WHEEL_SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
+  const sumW = (pred: (s: (typeof WHEEL_SEGMENTS)[number]) => boolean) =>
+    WHEEL_SEGMENTS.filter(pred).reduce((sum, s) => sum + s.weight, 0);
+  const weightSum = sumW(() => true);
   assert.ok(Math.abs(weightSum - 100) < 0.001, `wheel weight sum ${weightSum}`);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 1 && !s.bonusSpins) - 40) < 0.001);
+  assert.ok(Math.abs(sumW((s) => (s.multiplier === 1.5 || s.multiplier === 2) && !s.bonusSpins) - 30) < 0.001);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 100 && !s.bonusSpins) - 1) < 0.001);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 0 && !s.bonusSpins) - 19) < 0.001);
+  assert.ok(
+    Math.abs(
+      sumW((s) => Boolean(s.bonusSpins) || (s.multiplier !== 0 && s.multiplier !== 1 && s.multiplier !== 1.5 && s.multiplier !== 2 && s.multiplier !== 100)) - 10
+    ) < 0.001
+  );
 
   const baseNow = 1_700_000_000_000;
   const start = { ...createInitialSaveState(), balance: 5000 };
@@ -200,27 +211,25 @@ test('tank upgrades increase capacity and money wheel enforces 16 slices, 1h coo
     assert.equal(jackpot.multiplier, 1000);
     assert.equal(jackpot.winAmount, 100000);
     assert.equal(jackpot.state.balance, 5000 - 100 + 100000);
-    // Cooldown must block immediate second spin
-    assert.ok(getWheelCooldownLeftMs(jackpot.state, baseNow + 10_000) > 0);
-    assert.equal(spinMoneyWheel(jackpot.state, 100, () => 0.5, baseNow + 10_000).ok, false);
-    // After 1 hour -> allowed again
-    assert.equal(getWheelCooldownLeftMs(jackpot.state, baseNow + WHEEL_COOLDOWN_MS), 0);
+    // Unlimited wheel: cooldown is always 0 and immediate second spin succeeds
+    assert.equal(getWheelCooldownLeftMs(jackpot.state, baseNow + 1000), 0);
+    assert.equal(spinMoneyWheel(jackpot.state, 100, () => 0.5, baseNow + 1000).ok, true);
   }
 
-  // Test anti-streak: rolling 0.0 twice MUST NOT yield 0x consecutively (after cooldown passes)
+  // Test anti-streak: rolling 0.0 twice immediately MUST NOT yield 0x consecutively
   const firstZero = spinMoneyWheel(start, 100, () => 0, baseNow);
   assert.equal(firstZero.ok, true);
   if (firstZero.ok) {
     assert.equal(firstZero.multiplier, 0);
     assert.equal(firstZero.state.lastWheelMultiplier, 0);
-    const secondSpin = spinMoneyWheel(firstZero.state, 100, () => 0, baseNow + WHEEL_COOLDOWN_MS + 10);
+    const secondSpin = spinMoneyWheel(firstZero.state, 100, () => 0, baseNow + 10);
     assert.equal(secondSpin.ok, true);
     if (secondSpin.ok) {
       assert.ok(secondSpin.multiplier > 0 || secondSpin.bonusSpins > 0);
     }
   }
 
-  // Test 5SPIN free spins bypass cooldown and do NOT deduct balance
+  // Test 5SPIN free spins do NOT deduct balance and consume 1 free spin
   const withFree = { ...start, lastWheelSpinAt: baseNow, wheelFreeSpins: 5, wheelFreeSpinBet: 300 };
   assert.equal(getWheelCooldownLeftMs(withFree, baseNow + 5000), 0);
   const freeSpin = spinMoneyWheel(withFree, 50, () => 0.9999, baseNow + 5000);
@@ -268,16 +277,31 @@ test('5 ultra-rare glowing fish are exclusive to golden_case and currency format
   assert.ok(!formatCoins(999).includes('₺'));
 });
 
-test('btmusiqi Telegram channel bonus grants 5 free spins strictly once', () => {
-  const start = createInitialSaveState();
-  const first = claimBtmusiqiWheelBonus(start, 250);
-  assert.equal(first.ok, true);
-  if (first.ok) {
-    assert.equal(first.state.wheelFreeSpins, (start.wheelFreeSpins ?? 0) + BTMUSIQI_FREE_SPINS_BONUS);
-    assert.equal(first.state.btmusiqiRewardClaimed, true);
-    const second = claimBtmusiqiWheelBonus(first.state, 250);
-    assert.equal(second.ok, false);
-  }
+test('fish fight damage is gradual and only rarely fatal at critically low HP', () => {
+  const a = { ...createFishInstance('clownfish', 'shop', () => 0.5, 90), uid: 'a1' };
+  const v = { ...createFishInstance('neon_tetra', 'shop', () => 0.5, 90), uid: 'v1' };
+  const victimMaxHp = getSpeciesById(v.speciesId).maxHp;
+  const base = { ...createInitialSaveState(), fish: [a, v], carcasses: [] };
+
+  // Healthy victim takes modest damage and survives even with low rng
+  const hitHealthy = applyFishFightDamage(base, 'a1', 'v1', () => 0.01);
+  assert.equal(hitHealthy.killed, null);
+  assert.ok(hitHealthy.damage > 0);
+  const damagedVictim = hitHealthy.state.fish.find((f) => f.uid === 'v1');
+  assert.ok(damagedVictim && damagedVictim.hp < v.hp && damagedVictim.hp > victimMaxHp * 0.8);
+
+  // Critically low victim survives when fatal roll fails (>= 0.14)
+  const lowHpVictim = { ...v, hp: Math.max(4, Math.round(victimMaxHp * 0.08)) };
+  const lowState = { ...base, fish: [a, lowHpVictim] };
+  const survived = applyFishFightDamage(lowState, 'a1', 'v1', () => 0.5);
+  assert.equal(survived.killed, null);
+  assert.ok((survived.state.fish.find((f) => f.uid === 'v1')?.hp ?? 0) >= 3);
+
+  // Critically low victim can die when rare fatal roll hits (< 0.14)
+  const fatal = applyFishFightDamage(lowState, 'a1', 'v1', () => 0.05);
+  assert.equal(fatal.killed?.uid, 'v1');
+  assert.equal(fatal.state.carcasses.length, 1);
+  assert.equal(fatal.state.carcasses[0].cause, 'fight');
 });
 
 test('real-time eggs spawn at 6h intervals (2 per 12h) and pause until uncollected egg is collected', () => {

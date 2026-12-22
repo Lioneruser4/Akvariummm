@@ -1968,32 +1968,29 @@ export interface WheelSegment {
 
 /**
  * 16 balanced slices summing to weight 100.00 (22.5° per slice):
- * - 0x ×3 (24.0% total, NEVER consecutive!)
- * - 1x ×1 (28.0%)
- * - 1.5x ×2 (14.0% total, reduced!)
- * - 2x ×1 (10.0%, reduced!)
- * - 3x ×1 (6.5%, reduced!), 5x ×1 (3.5%, reduced!), 10x ×1 (2.5%)
- * - 5SPIN★ ×1 (10.0% — awards 5 free spins at last selected bet!)
- * - 50x★ (0.7%), 75x★ (0.4%), 100x★ (0.25%)
- * - 500x★ (0.1% ultra rare), 1000x★ (0.05% mythic jackpot)
+ * - 1x ×1 (40.0%)
+ * - 1.5x ×2 (15.0% total) + 2x ×1 (15.0%) = 30.0%
+ * - 0x ×3 (19.0% total, NEVER consecutive!)
+ * - 100x★ ×1 (1.0%)
+ * - Others total 10.0%: 3x (2.6%), 5x (1.6%), 10x (1.0%), 5SPIN (3.5%), 50x★ (0.6%), 75x★ (0.4%), 500x★ (0.2%), 1000x★ (0.1%)
  */
 export const WHEEL_SEGMENTS: WheelSegment[] = [
-  { multiplier: 0, label: '0x', color: '#334155', weight: 8.0 },
-  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 7.0 },
-  { multiplier: 50, label: '50x★', color: '#d97706', weight: 0.7 },
-  { multiplier: 2, label: '2x', color: '#2563eb', weight: 10.0 },
-  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 6.5 },
-  { multiplier: 0, label: '0x', color: '#0f172a', weight: 8.0 },
-  { multiplier: 100, label: '100x★', color: '#b45309', weight: 0.25 },
-  { multiplier: 1, label: '1x', color: '#0d9488', weight: 28.0 },
-  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 7.0 },
+  { multiplier: 0, label: '0x', color: '#334155', weight: 6.33 },
+  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 7.5 },
+  { multiplier: 50, label: '50x★', color: '#d97706', weight: 0.6 },
+  { multiplier: 2, label: '2x', color: '#2563eb', weight: 15.0 },
+  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 2.6 },
+  { multiplier: 0, label: '0x', color: '#0f172a', weight: 6.33 },
+  { multiplier: 100, label: '100x★', color: '#b45309', weight: 1.0 },
+  { multiplier: 1, label: '1x', color: '#0d9488', weight: 40.0 },
+  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 7.5 },
   { multiplier: 75, label: '75x★', color: '#ea580c', weight: 0.4 },
-  { multiplier: 0, label: '0x', color: '#1e293b', weight: 8.0 },
-  { multiplier: 0, label: '5SPIN', color: '#059669', weight: 10.0, bonusSpins: 5 },
-  { multiplier: 5, label: '5x', color: '#c026d3', weight: 3.5 },
-  { multiplier: 500, label: '500x★', color: '#9f1239', weight: 0.1 },
-  { multiplier: 10, label: '10x', color: '#dc2626', weight: 2.5 },
-  { multiplier: 1000, label: '1000x★', color: '#a16207', weight: 0.05 },
+  { multiplier: 0, label: '0x', color: '#1e293b', weight: 6.34 },
+  { multiplier: 0, label: '5SPIN', color: '#059669', weight: 3.5, bonusSpins: 5 },
+  { multiplier: 5, label: '5x', color: '#c026d3', weight: 1.6 },
+  { multiplier: 500, label: '500x★', color: '#9f1239', weight: 0.2 },
+  { multiplier: 10, label: '10x', color: '#dc2626', weight: 1.0 },
+  { multiplier: 1000, label: '1000x★', color: '#a16207', weight: 0.1 },
 ];
 
 export const SHOP_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => !f.caseOnly);

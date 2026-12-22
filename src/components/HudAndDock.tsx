@@ -7,10 +7,12 @@ import {
   Fish,
   Home,
   Maximize2,
+  Moon,
   Move,
   Pause,
   ShoppingBag,
   Sparkles,
+  Sun,
   Trash2,
   User,
   Utensils,
@@ -46,9 +48,11 @@ interface HudAndDockProps {
   activeTab: DockTab;
   dockHidden: boolean;
   feedMode: boolean;
+  lightMode: 'day' | 'reef' | 'night';
   selectedFish: OwnedFish | null;
   onSelectTab: (tab: DockTab) => void;
   onToggleFeedMode: () => void;
+  onCycleLightMode: () => void;
   onOpenWheel: () => void;
   onRescueStarterFish: () => void;
   onUpgradeTank: () => void;
@@ -86,9 +90,11 @@ export function HudAndDock({
   activeTab,
   dockHidden,
   feedMode,
+  lightMode,
   selectedFish,
   onSelectTab,
   onToggleFeedMode,
+  onCycleLightMode,
   onOpenWheel,
   onRescueStarterFish,
   onUpgradeTank,
@@ -348,13 +354,55 @@ export function HudAndDock({
         </div>
       )}
 
-      {/* Touch-friendly 2D Zoom Controls (hidden while drawer is open so mobile cards stay unobstructed) */}
+      {/* Compact Horizontal Action & Camera Mini-Bar (leaves maximum aquarium glass unobstructed!) */}
       {activeTab === 'none' && (
         <div
-          className={`fixed right-3 sm:right-4 z-10 pointer-events-auto flex flex-col gap-2 ${
+          className={`fixed right-2.5 sm:right-4 z-10 pointer-events-auto flex flex-row items-center gap-1.5 p-1 rounded-2xl border border-sky-200/20 ${
             dockHidden ? 'zoom-controls-dock-hidden' : 'zoom-controls-dock'
           }`}
+          style={{
+            backgroundColor: 'rgba(6, 24, 38, 0.86)',
+            boxShadow: '0 6px 18px rgba(0,0,0,0.36)',
+          }}
         >
+          <button
+            type="button"
+            onClick={onCycleLightMode}
+            data-testid="light-mode-toggle-btn"
+            aria-label="Akvaryum ışığı"
+            title={
+              lightMode === 'day'
+                ? 'Akvaryum Işığı: Günışığı'
+                : lightMode === 'reef'
+                ? 'Akvaryum Işığı: Resif Mavisi LED'
+                : 'Akvaryum Işığı: Gece LED'
+            }
+            className="w-9 h-9 rounded-xl flex items-center justify-center border active:scale-[0.94] transition-all cursor-pointer"
+            style={{
+              background:
+                lightMode === 'reef'
+                  ? 'linear-gradient(180deg, #38bdf8 0%, #4f46e5 100%)'
+                  : lightMode === 'night'
+                  ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)'
+                  : 'linear-gradient(180deg, rgba(253,224,71,0.22) 0%, rgba(245,158,11,0.16) 100%)',
+              borderColor:
+                lightMode === 'reef'
+                  ? '#7dd3fc'
+                  : lightMode === 'night'
+                  ? '#818cf8'
+                  : 'rgba(253,224,71,0.55)',
+              color: lightMode === 'reef' ? '#ffffff' : lightMode === 'night' ? '#c7d2fe' : '#fde047',
+            }}
+          >
+            {lightMode === 'day' ? (
+              <Sun className="w-[17px] h-[17px]" />
+            ) : lightMode === 'reef' ? (
+              <Sparkles className="w-[17px] h-[17px]" />
+            ) : (
+              <Moon className="w-[17px] h-[17px]" />
+            )}
+          </button>
+
           {save.activeDecorIds.length > 0 && (
             <button
               type="button"
@@ -362,35 +410,34 @@ export function HudAndDock({
               data-testid="quick-move-decor-btn"
               aria-label={t.moveDecor}
               title={t.moveDecor}
-              className="w-11 h-11 rounded-2xl flex items-center justify-center border-2 border-[#38bdf8]/60 text-[#7dd3fc] active:scale-[0.94] transition-all cursor-pointer"
-              style={{
-                background: 'linear-gradient(180deg, rgba(12, 52, 82, 0.95) 0%, rgba(5, 26, 44, 0.95) 100%)',
-                boxShadow: '0 6px 16px rgba(0,0,0,0.38)',
-              }}
+              className="w-9 h-9 rounded-xl flex items-center justify-center border border-[#38bdf8]/55 text-[#7dd3fc] active:scale-[0.94] transition-all cursor-pointer"
+              style={{ backgroundColor: 'rgba(12, 52, 82, 0.92)' }}
             >
-              <Move className="w-[18px] h-[18px]" />
+              <Move className="w-[16px] h-[16px]" />
             </button>
           )}
+
           <button
             type="button"
             onClick={onToggleFeedMode}
             data-testid="feed-mode-toggle-btn"
             aria-label={feedMode ? 'Yem modunu kapat' : 'Yem modunu aç'}
             title={feedMode ? 'Yem modu açık — kapatmak için tekrar dokun' : 'Yem atmak için dokun'}
-            className="w-11 h-11 rounded-2xl flex items-center justify-center border-2 active:scale-[0.94] transition-all cursor-pointer mb-1"
+            className="w-9 h-9 rounded-xl flex items-center justify-center border active:scale-[0.94] transition-all cursor-pointer"
             style={{
               background: feedMode
                 ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
-                : 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
-              borderColor: feedMode ? '#fef08a' : 'rgba(186,230,253,0.28)',
+                : 'rgba(14, 48, 72, 0.92)',
+              borderColor: feedMode ? '#fef08a' : 'rgba(253,224,71,0.45)',
               color: feedMode ? '#041824' : '#fde047',
-              boxShadow: feedMode
-                ? '0 0 22px rgba(245, 183, 39, 0.65), 0 6px 16px rgba(0,0,0,0.4)'
-                : '0 6px 16px rgba(0,0,0,0.36)',
+              boxShadow: feedMode ? '0 0 16px rgba(245, 183, 39, 0.55)' : 'none',
             }}
           >
-            <Utensils className="w-[19px] h-[19px]" />
+            <Utensils className="w-[16px] h-[16px]" />
           </button>
+
+          <div className="w-px h-5 bg-sky-200/18 mx-0.5" />
+
           <button
             type="button"
             onClick={() => {
@@ -398,13 +445,9 @@ export function HudAndDock({
               onZoomIn();
             }}
             aria-label="Yakınlaştır"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100 border border-sky-200/24 hover:border-[#38bdf8]/60 active:scale-[0.94] transition-transform cursor-pointer"
-            style={{
-              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.92) 0%, rgba(5, 22, 36, 0.92) 100%)',
-              boxShadow: '0 6px 16px rgba(0,0,0,0.36)',
-            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-sky-100 hover:bg-white/10 active:scale-[0.94] transition-transform cursor-pointer"
           >
-            <ZoomIn className="w-[18px] h-[18px]" />
+            <ZoomIn className="w-[16px] h-[16px]" />
           </button>
           <button
             type="button"
@@ -413,13 +456,9 @@ export function HudAndDock({
               onZoomOut();
             }}
             aria-label="Uzaklaştır"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100 border border-sky-200/24 hover:border-[#38bdf8]/60 active:scale-[0.94] transition-transform cursor-pointer"
-            style={{
-              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.92) 0%, rgba(5, 22, 36, 0.92) 100%)',
-              boxShadow: '0 6px 16px rgba(0,0,0,0.36)',
-            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-sky-100 hover:bg-white/10 active:scale-[0.94] transition-transform cursor-pointer"
           >
-            <ZoomOut className="w-[18px] h-[18px]" />
+            <ZoomOut className="w-[16px] h-[16px]" />
           </button>
           <button
             type="button"
@@ -428,13 +467,9 @@ export function HudAndDock({
               onResetZoom();
             }}
             aria-label="Tüm akvaryumu göster"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-100 border border-sky-200/24 hover:border-[#38bdf8]/60 active:scale-[0.94] transition-transform cursor-pointer"
-            style={{
-              background: 'linear-gradient(180deg, rgba(10, 40, 62, 0.92) 0%, rgba(5, 22, 36, 0.92) 100%)',
-              boxShadow: '0 6px 16px rgba(0,0,0,0.36)',
-            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-sky-100 hover:bg-white/10 active:scale-[0.94] transition-transform cursor-pointer"
           >
-            <Maximize2 className="w-[18px] h-[18px]" />
+            <Maximize2 className="w-[15px] h-[15px]" />
           </button>
         </div>
       )}

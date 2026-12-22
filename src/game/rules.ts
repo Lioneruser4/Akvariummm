@@ -36,13 +36,10 @@ export const MAX_FISH_GROWTH = 2.15;
 export const ROULETTE_LENGTH = 56;
 export const ROULETTE_WINNER_INDEX = 42;
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export const WHEEL_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour cooldown per paid spin
+export const WHEEL_COOLDOWN_MS = 0; // Unlimited spins (süresiz)
 
-export function getWheelCooldownLeftMs(state: GameSaveData, nowMs = Date.now()): number {
-  if ((state.wheelFreeSpins ?? 0) > 0) return 0;
-  const lastAt = state.lastWheelSpinAt ?? 0;
-  if (!Number.isFinite(lastAt) || lastAt <= 0) return 0;
-  return Math.max(0, WHEEL_COOLDOWN_MS - (nowMs - lastAt));
+export function getWheelCooldownLeftMs(_state: GameSaveData, _nowMs = Date.now()): number {
+  return 0;
 }
 
 let uidCounter = 0;
@@ -275,7 +272,7 @@ export function createEggInstance(
 
 export function createCarcassInstance(
   fish: OwnedFish,
-  cause: 'shark' | 'starvation',
+  cause: 'shark' | 'starvation' | 'fight',
   rng: () => number = Math.random
 ): TankCarcass {
   return {
@@ -421,9 +418,15 @@ export function applyRealTimeElapsed(
       nextLastEggAt = nowMs;
     }
 
+    const nextHp =
+      nextHunger >= 40 && fish.hp < sp.maxHp
+        ? Math.min(sp.maxHp, Number((fish.hp + elapsedHours * 18).toFixed(1)))
+        : fish.hp;
+
     survivors.push({
       ...fish,
       hunger: Number(nextHunger.toFixed(3)),
+      hp: nextHp,
       lastEggAt: nextLastEggAt,
     });
   }
@@ -570,6 +573,54 @@ export function applySharkAttack(
   };
 }
 
+/**
+ * Skirmish/group-fight damage between fish.
+ * Gentle damage keeps fights fun to watch; low-HP fish only have a SMALL chance of dying!
+ */
+export function applyFishFightDamage(
+  state: GameSaveData,
+  attackerUid: string,
+  victimUid: string,
+  rng: () => number = Math.random
+): { state: GameSaveData; killed: OwnedFish | null; damage: number } {
+  const attacker = state.fish.find((f) => f.uid === attackerUid);
+  const victim = state.fish.find((f) => f.uid === victimUid);
+  if (!attacker || !victim || attackerUid === victimUid) {
+    return { state, killed: null, damage: 0 };
+  }
+  const victimSp = getSpeciesById(victim.speciesId);
+  const baseDmg = Math.max(2, Math.round(victimSp.maxHp * (0.035 + rng() * 0.03)));
+  const rawHp = victim.hp - baseDmg;
+
+  // Low-HP death check: only triggers when critically low AND with a small probability (14%)
+  const fatalThreshold = Math.max(8, victimSp.maxHp * 0.14);
+  const dies = rawHp <= 0 || (rawHp <= fatalThreshold && rng() < 0.14);
+  if (dies && victim.hp <= fatalThreshold) {
+    const carcass = createCarcassInstance(victim, 'fight', rng);
+    return {
+      killed: victim,
+      damage: baseDmg,
+      state: {
+        ...state,
+        fish: state.fish.filter((f) => f.uid !== victimUid),
+        carcasses: [...state.carcasses, carcass].slice(-MAX_TANK_CARCASSES),
+        totalFishDied: state.totalFishDied + 1,
+      },
+    };
+  }
+
+  // Cling to life (minimum 3 HP on non-fatal blow so deaths are genuinely rare/slow)
+  const nextHp = Math.max(3, rawHp);
+  return {
+    killed: null,
+    damage: baseDmg,
+    state: {
+      ...state,
+      fish: state.fish.map((f) => (f.uid === victimUid ? { ...f, hp: nextHp } : f)),
+    },
+  };
+}
+
 export function discardCarcass(
   state: GameSaveData,
   carcassUid: string
@@ -674,14 +725,6 @@ export function spinMoneyWheel(
   const freeSpinsBefore = Math.max(0, Math.floor(state.wheelFreeSpins ?? 0));
   const usedFreeSpin = freeSpinsBefore > 0;
 
-  if (!usedFreeSpin) {
-    const waitMs = getWheelCooldownLeftMs(state, nowMs);
-    if (waitMs > 0) {
-      const mins = Math.ceil(waitMs / 60000);
-      return { ok: false, error: `Çark soğuma süresinde! ${mins} dk sonra tekrar çevirebilirsin.` };
-    }
-  }
-
   const effectiveBet = Math.round(usedFreeSpin ? state.wheelFreeSpinBet || bet : bet);
   if (!Number.isFinite(effectiveBet) || effectiveBet <= 0) {
     return { ok: false, error: 'Geçerli bir bahis seç.' };
@@ -730,27 +773,6 @@ export function spinMoneyWheel(
       lastWheelSpinAt: nextLastSpinAt,
       wheelFreeSpins: nextFreeSpins,
       wheelFreeSpinBet: nextFreeSpinBet,
-    },
-  };
-}
-
-export const BTMUSIQI_FREE_SPINS_BONUS = 5;
-
-export function claimBtmusiqiWheelBonus(
-  state: GameSaveData,
-  defaultBet = 100
-): { ok: true; state: GameSaveData } | { ok: false; error: string } {
-  if (state.btmusiqiRewardClaimed) {
-    return { ok: false, error: 'Bu ödül zaten 1 kez alındı!' };
-  }
-  const safeBet = Math.max(50, Math.round(state.wheelFreeSpinBet || defaultBet));
-  return {
-    ok: true,
-    state: {
-      ...state,
-      btmusiqiRewardClaimed: true,
-      wheelFreeSpins: (state.wheelFreeSpins ?? 0) + BTMUSIQI_FREE_SPINS_BONUS,
-      wheelFreeSpinBet: safeBet,
     },
   };
 }
@@ -890,7 +912,6 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       ownedDecorIds: Array.isArray(obj.od) ? (obj.od as string[]) : base.ownedDecorIds,
       activeDecorIds: Array.isArray(obj.ad) ? (obj.ad as string[]) : base.activeDecorIds,
       muted: Boolean(obj.m),
-      btmusiqiRewardClaimed: Boolean(obj.bm),
     };
   }
 
@@ -1032,7 +1053,6 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       typeof obj.wheelFreeSpinBet === 'number' && Number.isFinite(obj.wheelFreeSpinBet)
         ? Math.max(0, Math.round(obj.wheelFreeSpinBet))
         : 0,
-    btmusiqiRewardClaimed: Boolean(obj.btmusiqiRewardClaimed),
     qualityMode:
       obj.qualityMode === 'low' || obj.qualityMode === 'high' || obj.qualityMode === 'auto'
         ? obj.qualityMode

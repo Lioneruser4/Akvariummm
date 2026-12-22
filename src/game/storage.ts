@@ -136,46 +136,9 @@ export function saveGameSync(state: GameSaveData): void {
       od: state.ownedDecorIds,
       ad: state.activeDecorIds,
       m: state.muted,
-      bm: state.btmusiqiRewardClaimed ? 1 : 0,
     });
     void writeTelegramCloud(key, compact);
   }, 1500);
-}
-
-const BTMUSIQI_CLAIM_KEY = 'fw_btmusiqi_claimed_v1';
-
-export function isBtmusiqiClaimedPersistent(profileId?: string): boolean {
-  try {
-    if (window.localStorage.getItem(BTMUSIQI_CLAIM_KEY) === '1') return true;
-    if (profileId && window.localStorage.getItem(`${BTMUSIQI_CLAIM_KEY}_${profileId}`) === '1') return true;
-  } catch {
-    // ignore
-  }
-  return false;
-}
-
-export function markBtmusiqiClaimedPersistent(profileId?: string): void {
-  try {
-    window.localStorage.setItem(BTMUSIQI_CLAIM_KEY, '1');
-    if (profileId) window.localStorage.setItem(`${BTMUSIQI_CLAIM_KEY}_${profileId}`, '1');
-  } catch {
-    // ignore
-  }
-  void idbSet(BTMUSIQI_CLAIM_KEY, '1');
-  if (profileId) void idbSet(`${BTMUSIQI_CLAIM_KEY}_${profileId}`, '1');
-  void writeTelegramCloud(profileId ? `${BTMUSIQI_CLAIM_KEY}_${profileId}` : BTMUSIQI_CLAIM_KEY, '1');
-}
-
-export async function checkBtmusiqiClaimedAsync(profileId?: string): Promise<boolean> {
-  if (isBtmusiqiClaimedPersistent(profileId)) return true;
-  const fromIdb =
-    (await idbGet(BTMUSIQI_CLAIM_KEY)) ||
-    (profileId ? await idbGet(`${BTMUSIQI_CLAIM_KEY}_${profileId}`) : null);
-  if (fromIdb === '1') return true;
-  const tgKey = profileId ? `${BTMUSIQI_CLAIM_KEY}_${profileId}` : BTMUSIQI_CLAIM_KEY;
-  const fromCloud = await readTelegramCloud(tgKey);
-  if (fromCloud === '1') return true;
-  return false;
 }
 
 export function loadGameSync(profileId?: string): string | null {
