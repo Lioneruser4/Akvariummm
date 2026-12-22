@@ -27,6 +27,7 @@ interface TelegramWebApp {
   lockOrientation?: () => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
+  openTelegramLink?: (url: string) => void;
   CloudStorage?: TelegramCloudStorage;
 }
 
@@ -161,4 +162,23 @@ export function writeTelegramCloud(key: string, value: string): Promise<boolean>
       resolve(false);
     }
   });
+}
+
+export function openTelegramChannel(url: string): void {
+  const wa = getTelegramWebApp();
+  if (wa && typeof wa.openTelegramLink === 'function') {
+    try {
+      wa.openTelegramLink(url);
+      return;
+    } catch {
+      // fall through
+    }
+  }
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }

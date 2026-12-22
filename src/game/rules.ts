@@ -734,6 +734,27 @@ export function spinMoneyWheel(
   };
 }
 
+export const BTMUSIQI_FREE_SPINS_BONUS = 5;
+
+export function claimBtmusiqiWheelBonus(
+  state: GameSaveData,
+  defaultBet = 100
+): { ok: true; state: GameSaveData } | { ok: false; error: string } {
+  if (state.btmusiqiRewardClaimed) {
+    return { ok: false, error: 'Bu ödül zaten 1 kez alındı!' };
+  }
+  const safeBet = Math.max(50, Math.round(state.wheelFreeSpinBet || defaultBet));
+  return {
+    ok: true,
+    state: {
+      ...state,
+      btmusiqiRewardClaimed: true,
+      wheelFreeSpins: (state.wheelFreeSpins ?? 0) + BTMUSIQI_FREE_SPINS_BONUS,
+      wheelFreeSpinBet: safeBet,
+    },
+  };
+}
+
 export function sellFish(
   state: GameSaveData,
   fishUid: string
@@ -869,6 +890,7 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       ownedDecorIds: Array.isArray(obj.od) ? (obj.od as string[]) : base.ownedDecorIds,
       activeDecorIds: Array.isArray(obj.ad) ? (obj.ad as string[]) : base.activeDecorIds,
       muted: Boolean(obj.m),
+      btmusiqiRewardClaimed: Boolean(obj.bm),
     };
   }
 
@@ -1010,6 +1032,7 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       typeof obj.wheelFreeSpinBet === 'number' && Number.isFinite(obj.wheelFreeSpinBet)
         ? Math.max(0, Math.round(obj.wheelFreeSpinBet))
         : 0,
+    btmusiqiRewardClaimed: Boolean(obj.btmusiqiRewardClaimed),
     qualityMode:
       obj.qualityMode === 'low' || obj.qualityMode === 'high' || obj.qualityMode === 'auto'
         ? obj.qualityMode

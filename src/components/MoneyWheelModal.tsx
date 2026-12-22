@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Disc3, Sparkles, X } from 'lucide-react';
+import { Check, Disc3, Gift, Send, Sparkles, X } from 'lucide-react';
 import { soundEngine } from '../game/audio';
 import { WHEEL_SEGMENTS, formatCoins } from '../game/catalog';
 import { LangCode, getText } from '../game/i18n';
+import { openTelegramChannel } from '../game/telegram';
 import { CoinSvg } from './FishPreviewIcon';
 
 export interface WheelSpinTicket {
@@ -20,6 +21,8 @@ interface MoneyWheelModalProps {
   cooldownLeftMs: number;
   freeSpins: number;
   freeSpinBet: number;
+  btmusiqiClaimed: boolean;
+  onClaimBtmusiqi: (bet: number) => void;
   onRequestSpin: (bet: number) => WheelSpinTicket | null;
   onRevealWin: (ticket: WheelSpinTicket) => void;
   onClose: () => void;
@@ -62,6 +65,8 @@ export function MoneyWheelModal({
   cooldownLeftMs,
   freeSpins,
   freeSpinBet,
+  btmusiqiClaimed,
+  onClaimBtmusiqi,
   onRequestSpin,
   onRevealWin,
   onClose,
@@ -72,6 +77,7 @@ export function MoneyWheelModal({
   const [spinning, setSpinning] = useState(false);
   const [pointerBounce, setPointerBounce] = useState(false);
   const [lastResult, setLastResult] = useState<WheelSpinTicket | null>(null);
+  const [channelStep, setChannelStep] = useState<'idle' | 'ready'>('idle');
 
   const rafRef = useRef<number>(0);
   const rotationRef = useRef(0);
@@ -345,7 +351,7 @@ export function MoneyWheelModal({
                 fontWeight="800"
                 textAnchor="middle"
               >
-                ₺
+                $
               </text>
             </svg>
           </div>
@@ -508,6 +514,56 @@ export function MoneyWheelModal({
             <p className="text-[11px] sm:text-xs text-sky-200/75 text-center leading-snug">
               {t.wheelRuleNote}
             </p>
+
+            {/* One-Time Channel Bonus: t.me/btmusiqi -> 5 Free Spins */}
+            {btmusiqiClaimed ? (
+              <div className="rounded-2xl px-3.5 py-2.5 border border-emerald-400/35 bg-emerald-950/40 flex items-center justify-center gap-2 text-xs font-bold text-emerald-300">
+                <Check className="w-4 h-4 shrink-0" />
+                <span>@btmusiqi 5 bedava dönüş ödülü alındı</span>
+              </div>
+            ) : (
+              <div
+                className="rounded-2xl p-3 border border-[#38bdf8]/40 flex flex-col gap-2"
+                style={{ background: 'linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(16,185,129,0.12) 100%)' }}
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-white">
+                  <Gift className="w-4 h-4 text-[#fde047] shrink-0" />
+                  <span>@btmusiqi kanalına katıl · <strong className="text-[#fde047]">5 Bedava Çark!</strong></span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openTelegramChannel('https://t.me/btmusiqi');
+                      setChannelStep('ready');
+                    }}
+                    className="flex-1 py-2 rounded-xl text-xs font-extrabold bg-[#0ea5e9] hover:bg-[#38bdf8] text-[#041824] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    t.me/btmusiqi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClaimBtmusiqi(Math.max(100, safeBet));
+                    }}
+                    className="flex-1 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                    style={{
+                      background: channelStep === 'ready'
+                        ? 'linear-gradient(180deg, #4ade80 0%, #059669 100%)'
+                        : 'rgba(255,255,255,0.14)',
+                      color: channelStep === 'ready' ? '#041824' : '#e2f4ff',
+                    }}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    {channelStep === 'ready' ? '5 Spin Al' : 'Aboneyim'}
+                  </button>
+                </div>
+                <div className="text-[10px] text-sky-200/70 text-center">
+                  Kanalda zaten olanlar da alabilir · Sadece 1 kez verilir.
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

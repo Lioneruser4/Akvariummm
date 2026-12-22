@@ -228,7 +228,7 @@ class AquariumAudio {
   }
 
   public playCaseReveal(rarity: RarityId, itemValue = 0): void {
-    // 1-second max jackpot ding ONLY for 20.000₺+ ultra-rare drops!
+    // 1-second max jackpot ding ONLY for $20,000+ ultra-rare drops!
     if (itemValue >= 20000) {
       this.playBuffer('jackpot', 0.85, 1.0);
       return;

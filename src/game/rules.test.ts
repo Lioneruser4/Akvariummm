@@ -3,17 +3,21 @@ import test from 'node:test';
 import {
   CASE_CATALOG,
   CASE_ONLY_FISH_CATALOG,
+  FISH_CATALOG,
   SHOP_FISH_CATALOG,
   WHEEL_SEGMENTS,
+  formatCoins,
   getCaseById,
   getSpeciesById,
 } from './catalog';
 import {
   applyRealTimeElapsed,
   applySharkAttack,
+  BTMUSIQI_FREE_SPINS_BONUS,
   buyDecor,
   buyFish,
   buyFoodPack,
+  claimBtmusiqiWheelBonus,
   claimFreeStarterPack,
   createCaseOpening,
   createFishInstance,
@@ -135,7 +139,7 @@ test('buying and toggling 3D aquarium decorations updates ownership cleanly', ()
   }
 });
 
-test('fish and food CS2 cases normalize odds and place winner at ROULETTE_WINNER_INDEX', () => {
+test('fish and food cases normalize odds and place winner at ROULETTE_WINNER_INDEX', () => {
   const fishRes = createCaseOpening('starter_case', () => 0.5);
   assert.equal(fishRes.kind, 'fish');
   assert.equal(fishRes.strip[ROULETTE_WINNER_INDEX].itemId, fishRes.winnerItemId);
@@ -228,15 +232,51 @@ test('tank upgrades increase capacity and money wheel enforces 16 slices, 1h coo
     assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
   }
 
-  // Case 2x pricing and 10k yellow case
+  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & 15% gold drop
   assert.equal(getCaseById('starter_case').price, 640);
   assert.equal(getCaseById('predator_case').price, 2000);
-  assert.equal(getCaseById('golden_case').price, 10000);
-  assert.equal(getCaseById('apex_case').price, 10000);
+  assert.equal(getCaseById('apex_case').price, 5000);
+  assert.equal(getCaseById('golden_case').price, 12000);
+  assert.equal(getCaseById('golden_case').odds.gold, 15);
+  assert.equal(getCaseById('golden_case').accentColor, '#facc15');
+  assert.ok(getCaseById('golden_case').price > getCaseById('apex_case').price);
+  assert.ok(getCaseById('apex_case').price > getCaseById('predator_case').price);
+  assert.ok(getCaseById('predator_case').price > getCaseById('starter_case').price);
   assert.equal(getCaseById('food_case_basic').price, 320);
   assert.equal(getCaseById('food_case_royal').price, 760);
   for (const c of CASE_CATALOG) {
     assert.ok(c.dropPool.length > 0, `case ${c.id} has empty dropPool`);
+  }
+});
+
+test('5 ultra-rare glowing fish are exclusive to golden_case and currency formats as dollars', () => {
+  const exclusiveIds = [
+    'aurora_dolphin',
+    'solar_manta',
+    'celestial_lionfish',
+    'inferno_swordfish',
+    'cyber_leviathan_whale',
+  ];
+  for (const id of exclusiveIds) {
+    const sp = FISH_CATALOG.find((f) => f.id === id);
+    assert.ok(sp, `missing exclusive fish ${id}`);
+    assert.equal(sp.rarity, 'gold');
+    assert.equal(sp.caseOnly, true);
+    assert.equal(sp.exclusiveCaseId, 'golden_case');
+  }
+  assert.equal(formatCoins(1250), '$1,250');
+  assert.ok(!formatCoins(999).includes('₺'));
+});
+
+test('btmusiqi Telegram channel bonus grants 5 free spins strictly once', () => {
+  const start = createInitialSaveState();
+  const first = claimBtmusiqiWheelBonus(start, 250);
+  assert.equal(first.ok, true);
+  if (first.ok) {
+    assert.equal(first.state.wheelFreeSpins, (start.wheelFreeSpins ?? 0) + BTMUSIQI_FREE_SPINS_BONUS);
+    assert.equal(first.state.btmusiqiRewardClaimed, true);
+    const second = claimBtmusiqiWheelBonus(first.state, 250);
+    assert.equal(second.ok, false);
   }
 });
 

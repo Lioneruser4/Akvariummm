@@ -33,7 +33,8 @@ export interface FishSpecies {
   rarity: RarityId;
   temperament: FishTemperament;
   isShark: boolean;
-  caseOnly?: boolean; // Exclusive to CS2 cases (NOT sold directly in shop!)
+  caseOnly?: boolean; // Exclusive to cases (NOT sold directly in shop!)
+  exclusiveCaseId?: string; // Specific case that drops this fish
   buyPrice: number;
   sellPrice: number; // Base sell price at growth 1.0
   eggValue: number;
@@ -70,7 +71,12 @@ export interface FishSpecies {
     | 'blue_marlin'
     | 'blacktip_shark'
     | 'chrome_mirror'
-    | 'iridescent_pearl';
+    | 'iridescent_pearl'
+    | 'neon_aurora'
+    | 'solar_phoenix'
+    | 'celestial_diamond'
+    | 'crimson_inferno'
+    | 'cyber_abyss';
   modelForwardYaw?: number;
   description: string;
 }
@@ -244,5 +250,6 @@ export interface GameSaveData {
   lastWheelSpinAt?: number;
   wheelFreeSpins?: number;
   wheelFreeSpinBet?: number;
+  btmusiqiRewardClaimed?: boolean;
   qualityMode?: 'auto' | 'low' | 'high';
 }

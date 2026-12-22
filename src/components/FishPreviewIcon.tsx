@@ -111,7 +111,7 @@ export function CoinSvg({ className = 'w-4 h-4' }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <circle cx="12" cy="12" r="10" fill="#f5b727" stroke="#6b3d04" strokeWidth="1.8" />
       <circle cx="12" cy="12" r="7" fill="#fde047" opacity="0.85" />
-      <text x="12" y="16" textAnchor="middle" fontSize="11" fontWeight="800" fill="#78350f">₺</text>
+      <text x="12" y="16" textAnchor="middle" fontSize="11" fontWeight="800" fill="#78350f">$</text>
     </svg>
   );
 }

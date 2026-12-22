@@ -116,6 +116,7 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
   const pCol = new THREE.Color(species.primaryColor);
   const sCol = new THREE.Color(species.secondaryColor);
 
+  let customEnvMap = 0;
   if (species.modelPattern === 'gold_metallic') {
     mat.map = null;
     mat.color.set(isLight ? '#fef9c3' : isDark ? '#b45309' : '#facc15');
@@ -123,6 +124,7 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
     mat.roughness = 0.16;
     mat.emissive.set('#78350f');
     mat.emissiveIntensity = 0.22;
+    customEnvMap = 2.0;
   } else if (species.modelPattern === 'tiger') {
     mat.map = null;
     mat.color.set(isLight ? '#f4efe6' : isDark ? '#291f14' : '#8d7252');
@@ -181,18 +183,58 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
     mat.map = null;
     mat.color.set(isLight ? '#ffffff' : isDark ? '#64748b' : isFin ? '#bae6fd' : '#e2e8f0');
     mat.metalness = 0.96;
-    mat.roughness = 0.07;
+    mat.roughness = 0.06;
     mat.emissive.set('#0284c7');
-    mat.emissiveIntensity = isFin ? 0.24 : 0.1;
-    mat.envMapIntensity = 2.35;
+    mat.emissiveIntensity = isFin ? 0.28 : 0.12;
+    customEnvMap = 2.4;
   } else if (species.modelPattern === 'iridescent_pearl') {
     mat.map = null;
     mat.color.set(isLight ? '#f8fafc' : isDark ? '#a855f7' : isFin ? '#f472b6' : '#7dd3fc');
-    mat.metalness = 0.78;
-    mat.roughness = 0.09;
+    mat.metalness = 0.8;
+    mat.roughness = 0.08;
     mat.emissive.set(isDark ? '#7e22ce' : isFin ? '#db2777' : '#06b6d4');
-    mat.emissiveIntensity = 0.26;
-    mat.envMapIntensity = 2.2;
+    mat.emissiveIntensity = 0.3;
+    customEnvMap = 2.25;
+  } else if (species.modelPattern === 'neon_aurora') {
+    mat.map = null;
+    mat.color.set(isLight ? '#e0faff' : isDark ? '#7e22ce' : isFin ? '#c084fc' : '#22d3ee');
+    mat.metalness = 0.72;
+    mat.roughness = 0.09;
+    mat.emissive.set(isFin || isDark ? '#a855f7' : '#06b6d4');
+    mat.emissiveIntensity = isFin ? 1.1 : 0.62;
+    customEnvMap = 2.4;
+  } else if (species.modelPattern === 'solar_phoenix') {
+    mat.map = null;
+    mat.color.set(isLight ? '#fef9c3' : isDark ? '#c2410c' : isFin ? '#fb923c' : '#facc15');
+    mat.metalness = 0.82;
+    mat.roughness = 0.1;
+    mat.emissive.set(isFin ? '#f97316' : '#eab308');
+    mat.emissiveIntensity = isFin ? 1.15 : 0.58;
+    customEnvMap = 2.35;
+  } else if (species.modelPattern === 'celestial_diamond') {
+    mat.map = null;
+    mat.color.set(isLight ? '#ffffff' : isDark ? '#9333ea' : isFin ? '#e879f9' : '#e0f2fe');
+    mat.metalness = 0.88;
+    mat.roughness = 0.06;
+    mat.emissive.set(isFin ? '#d946ef' : '#38bdf8');
+    mat.emissiveIntensity = isFin ? 1.25 : 0.55;
+    customEnvMap = 2.5;
+  } else if (species.modelPattern === 'crimson_inferno') {
+    mat.map = null;
+    mat.color.set(isLight ? '#fed7aa' : isDark ? '#0f172a' : isFin ? '#f97316' : '#991b1b');
+    mat.metalness = 0.74;
+    mat.roughness = 0.14;
+    mat.emissive.set(isFin || isLight ? '#fb923c' : '#dc2626');
+    mat.emissiveIntensity = isFin ? 1.25 : 0.48;
+    customEnvMap = 2.15;
+  } else if (species.modelPattern === 'cyber_abyss') {
+    mat.map = null;
+    mat.color.set(isLight ? '#bae6fd' : isDark ? '#0b1930' : isFin ? '#22d3ee' : '#1d4ed8');
+    mat.metalness = 0.84;
+    mat.roughness = 0.08;
+    mat.emissive.set(isFin ? '#38bdf8' : '#4f46e5');
+    mat.emissiveIntensity = isFin ? 1.2 : 0.6;
+    customEnvMap = 2.45;
   } else {
     // Preserve native GLB material colors, enriched with vivid aquarium clarity & wet sheen!
     const hsl = { h: 0, s: 0, l: 0 };
@@ -207,11 +249,11 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
     } else if (!isLight && !isDark && hsl.s < 0.05) {
       mat.color.lerp(pCol, 0.35);
     }
-    mat.metalness = 0.16;
-    mat.roughness = 0.18;
+    mat.metalness = 0.18;
+    mat.roughness = 0.16;
   }
 
-  if (species.emissiveColor && (isGlow || isLight)) {
+  if (species.emissiveColor && (isGlow || (isLight && !customEnvMap))) {
     mat.emissive.set(species.emissiveColor);
     mat.emissiveIntensity = isGlow ? 1.85 : 0.45;
   } else if (!species.modelPattern) {
@@ -219,7 +261,7 @@ function boostMaterialColor(mat: THREE.MeshStandardMaterial, species: FishSpecie
     mat.emissiveIntensity = 1.0;
   }
 
-  mat.envMapIntensity = isMobileDevice ? 1.15 : 1.45;
+  mat.envMapIntensity = customEnvMap > 0 ? customEnvMap : isMobileDevice ? 1.2 : 1.5;
   mat.side = isMobileDevice ? THREE.FrontSide : THREE.DoubleSide;
   mat.needsUpdate = true;
 }

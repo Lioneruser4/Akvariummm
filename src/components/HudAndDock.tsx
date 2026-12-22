@@ -588,6 +588,74 @@ export function HudAndDock({
                       );
                     })}
                   </div>
+
+                  {/* Case-Exclusive Ultra-Rare Fish Showcase (Shown in market, NOT purchasable!) */}
+                  <div className="pt-2 space-y-2.5">
+                    <div className="flex items-center justify-between border-t border-sky-200/15 pt-3">
+                      <div className="text-xs font-display font-extrabold text-[#fde047] flex items-center gap-1.5">
+                        <Box className="w-3.5 h-3.5" />
+                        Sadece Kasalardan Çıkan Özel Balıklar ({CASE_ONLY_FISH_CATALOG.length})
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {CASE_ONLY_FISH_CATALOG.map((species) => {
+                        const r = RARITIES[species.rarity];
+                        const temp = TEMPERAMENT_LABELS[species.temperament];
+                        const exCase = species.exclusiveCaseId
+                          ? CASE_CATALOG.find((c) => c.id === species.exclusiveCaseId)
+                          : null;
+                        const labelText = exCase ? `Sadece ${exCase.name}` : 'Sadece Kasada';
+                        return (
+                          <div
+                            key={species.id}
+                            className="rounded-xl p-2.5 border flex flex-col justify-between gap-2"
+                            style={{
+                              background: exCase
+                                ? 'linear-gradient(160deg, rgba(66,46,6,0.52) 0%, rgba(11,36,54,0.95) 100%)'
+                                : 'rgba(11, 36, 54, 0.88)',
+                              borderColor: exCase ? '#facc15' : r.borderTint,
+                            }}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-semibold flex flex-wrap items-center gap-x-1.5">
+                                  <span style={{ color: r.color }}>{rarityLabel(species.rarity, lang)}</span>
+                                  <span className="text-white/30">·</span>
+                                  <span style={{ color: temp.color }}>{temperamentLabel(species.temperament, lang)}</span>
+                                </div>
+                                <div className="font-display font-bold text-sm text-white truncate">
+                                  {species.name}
+                                </div>
+                                <div className="text-[10px] text-sky-200/70 line-clamp-1">
+                                  {species.description}
+                                </div>
+                              </div>
+                              <FishPreviewIcon species={species} className="w-20 h-13 shrink-0" />
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-sky-100/80 font-mono-num">
+                              <span>{t.sell}: <strong className="text-[#4ade80]">{formatCoins(species.sellPrice)}</strong></span>
+                              <span className="text-white/30">·</span>
+                              <span>{t.eggValue}: <strong className="text-sky-200">{formatCoins(species.eggValue)}</strong></span>
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled
+                              className="w-full py-1.5 rounded-lg text-[11px] font-bold border cursor-not-allowed truncate px-2"
+                              style={{
+                                backgroundColor: exCase ? 'rgba(250, 204, 21, 0.14)' : 'rgba(148, 163, 184, 0.15)',
+                                borderColor: exCase ? 'rgba(250, 204, 21, 0.5)' : 'rgba(148, 163, 184, 0.3)',
+                                color: exCase ? '#fde047' : '#cbd5e1',
+                              }}
+                            >
+                              {labelText}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -797,7 +865,7 @@ export function HudAndDock({
                 </div>
               )}
 
-              {/* CASES TAB (Fish + Food CS2 Cases!) */}
+              {/* CASES TAB (Fish + Food Cases) */}
               {activeTab === 'cases' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {CASE_CATALOG.map((caseDef) => {

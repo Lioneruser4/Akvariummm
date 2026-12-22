@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { assetUrl } from '../game/paths';
 
 interface LoadingScreenProps {
   onDone: () => void;
@@ -8,6 +12,164 @@ interface LoadingScreenProps {
 export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps) {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  // Real animated 3D swimming fish on the loading screen!
+  useEffect(() => {
+    const host = stageRef.current;
+    if (!host) return;
+
+    let renderer: THREE.WebGLRenderer | null = null;
+    let rafId = 0;
+    let disposed = false;
+
+    try {
+      const w = 260;
+      const h = 165;
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.38;
+      renderer.setClearColor(0x000000, 0);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
+      host.innerHTML = '';
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+
+      const camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 40);
+      camera.position.set(0, 0.25, 4.35);
+
+      scene.add(new THREE.HemisphereLight('#e0faff', '#0f4c6e', 2.0));
+      const key = new THREE.DirectionalLight('#fff8df', 3.0);
+      key.position.set(4, 5, 6);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight('#38bdf8', 1.8);
+      rim.position.set(-4, 2, -4);
+      scene.add(rim);
+
+      // Subtle rising 3D bubbles behind the swimming fish
+      const bubbleGeo = new THREE.SphereGeometry(0.06, 8, 8);
+      const bubbleMat = new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.55 });
+      const bubbles = Array.from({ length: 12 }, (_, i) => {
+        const m = new THREE.Mesh(bubbleGeo, bubbleMat);
+        const bx = -1.6 + (i / 11) * 3.2;
+        m.position.set(bx, -1.2 + Math.random() * 2.4, -0.8 - Math.random() * 0.9);
+        const s = 0.55 + (i % 3) * 0.4;
+        m.scale.setScalar(s);
+        scene.add(m);
+        return { m, bx, phase: i * 0.7, speed: 0.65 + (i % 4) * 0.2 };
+      });
+
+      const pivot = new THREE.Group();
+      scene.add(pivot);
+
+      let mixer: THREE.AnimationMixer | null = null;
+      const clock = new THREE.Clock();
+      const loader = new GLTFLoader();
+      loader.load(
+        assetUrl('models/fish/dolphin.glb'),
+        (gltf) => {
+          if (disposed) return;
+          const model = gltf.scene;
+          model.traverse((obj) => {
+            if ((obj as THREE.Mesh).isMesh) {
+              const mesh = obj as THREE.Mesh;
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              mats.forEach((m) => {
+                if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+                  const sm = m as THREE.MeshStandardMaterial;
+                  sm.flatShading = false;
+                  const n = (sm.name || '').toLowerCase();
+                  if (!n.includes('eye')) {
+                    sm.metalness = 0.68;
+                    sm.roughness = 0.14;
+                    sm.envMapIntensity = 2.0;
+                    if (n.includes('light') || n.includes('belly')) {
+                      sm.color.set('#e0faff');
+                    } else {
+                      sm.color.set('#38bdf8');
+                      sm.emissive.set('#0284c7');
+                      sm.emissiveIntensity = 0.28;
+                    }
+                  }
+                  sm.needsUpdate = true;
+                }
+              });
+            }
+          });
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const maxDim = Math.max(0.01, size.x, size.y, size.z);
+          const s = 2.75 / maxDim;
+          model.scale.setScalar(s);
+          model.position.set(-center.x * s, -center.y * s, -center.z * s);
+          pivot.add(model);
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            mixer = new THREE.AnimationMixer(model);
+            const clip = gltf.animations[0];
+            const action = mixer.clipAction(clip);
+            action.play();
+          }
+        },
+        undefined,
+        () => {
+          // Graceful fallback glowing sphere ring if GLB cannot load
+          if (disposed) return;
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.75, 0.08, 12, 32),
+            new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+          );
+          pivot.add(ring);
+        }
+      );
+
+      let elapsed = 0;
+      const animate = () => {
+        if (disposed) return;
+        const dt = Math.min(0.05, clock.getDelta());
+        elapsed += dt;
+        if (mixer) mixer.update(dt * 1.15);
+
+        // Smooth graceful 3D swimming figure-8 turn
+        pivot.rotation.y = Math.PI * 0.48 + Math.sin(elapsed * 1.15) * 0.36;
+        pivot.rotation.z = Math.sin(elapsed * 1.6) * 0.08;
+        pivot.position.y = Math.sin(elapsed * 2.1) * 0.14;
+        pivot.position.x = Math.cos(elapsed * 0.9) * 0.18;
+
+        for (const b of bubbles) {
+          b.m.position.y = ((elapsed * b.speed + b.phase) % 2.6) - 1.3;
+          b.m.position.x = b.bx + Math.sin(elapsed * 2.0 + b.phase) * 0.08;
+        }
+
+        renderer!.render(scene, camera);
+        rafId = requestAnimationFrame(animate);
+      };
+      rafId = requestAnimationFrame(animate);
+    } catch {
+      // WebGL unavailable fallback stays clean
+    }
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      if (renderer) {
+        renderer.dispose();
+        renderer.domElement.remove();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const start = performance.now();
@@ -35,55 +197,17 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
       }`}
       style={{
         background:
-          'radial-gradient(ellipse 90% 80% at 50% 18%, #0e7ea8 0%, #063d61 48%, #031928 100%)',
+          'radial-gradient(ellipse 92% 82% at 50% 20%, #108cb8 0%, #074469 48%, #031a2a 100%)',
       }}
       aria-label="Fish World yükleniyor"
     >
-      {/* Subtle rising bubbles */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-45">
-        <span className="absolute left-[14%] bottom-[-20px] w-3 h-3 rounded-full bg-sky-200/70 animate-[ping_2.8s_infinite]" />
-        <span className="absolute left-[28%] bottom-[12%] w-2 h-2 rounded-full bg-cyan-100/80 animate-[bounce_3.1s_infinite]" />
-        <span className="absolute right-[22%] bottom-[18%] w-2.5 h-2.5 rounded-full bg-sky-100/75 animate-[bounce_2.5s_infinite]" />
-        <span className="absolute right-[12%] top-[28%] w-3.5 h-3.5 rounded-full bg-cyan-200/60 animate-[pulse_2.2s_infinite]" />
-      </div>
-
-      {/* Animated Swimming Fish Emblem */}
-      <div className="relative mb-5">
+      {/* Real 3D Animated Swimming Fish Stage */}
+      <div className="relative w-[260px] h-[165px] sm:w-[310px] sm:h-[195px] mb-1">
         <div
-          className="absolute inset-0 rounded-full blur-2xl opacity-55"
+          className="absolute inset-4 rounded-full blur-3xl opacity-55 pointer-events-none"
           style={{ background: 'radial-gradient(circle, #38bdf8 0%, rgba(56,189,248,0) 70%)' }}
         />
-        <svg
-          width="116"
-          height="78"
-          viewBox="0 0 116 78"
-          className="relative drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)] animate-[bounce_2.4s_ease-in-out_infinite]"
-          aria-hidden="true"
-        >
-          <path d="M30 39 L6 20 L14 39 L6 58 Z" fill="#f59e0b" />
-          <ellipse
-            cx="62"
-            cy="39"
-            rx="34"
-            ry="21"
-            fill="url(#fwFishGrad)"
-            stroke="#e0f2fe"
-            strokeWidth="2.5"
-          />
-          <path d="M46 21 Q58 39 46 57" stroke="#ffffff" strokeWidth="6" fill="none" opacity="0.92" />
-          <path d="M68 20 Q78 39 68 58" stroke="#fde047" strokeWidth="3.5" fill="none" opacity="0.88" />
-          <circle cx="81" cy="34" r="4.2" fill="#041824" />
-          <circle cx="82.4" cy="32.5" r="1.5" fill="#ffffff" />
-          <circle cx="101" cy="18" r="3.4" fill="#bae6fd" opacity="0.9" />
-          <circle cx="109" cy="29" r="2.2" fill="#e0f2fe" opacity="0.75" />
-          <defs>
-            <linearGradient id="fwFishGrad" x1="28" y1="18" x2="96" y2="60" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="55%" stopColor="#0284c7" />
-              <stop offset="100%" stopColor="#22d3ee" />
-            </linearGradient>
-          </defs>
-        </svg>
+        <div ref={stageRef} className="relative w-full h-full" />
       </div>
 
       {/* Main Game Title */}
@@ -97,12 +221,12 @@ export function LoadingScreen({ onDone, durationMs = 3000 }: LoadingScreenProps)
       </h1>
 
       {/* Owner Credit */}
-      <div className="mt-2.5 px-4 py-1 rounded-full border border-[#fde047]/40 bg-[#041824]/55 text-xs sm:text-sm font-bold tracking-[0.22em] text-[#fde047] uppercase">
+      <div className="mt-2.5 px-4 py-1 rounded-full border border-[#fde047]/45 bg-[#041824]/60 text-xs sm:text-sm font-bold tracking-[0.22em] text-[#fde047] uppercase">
         BTbots
       </div>
 
       {/* Animated Progress Bar */}
-      <div className="mt-9 w-64 sm:w-80">
+      <div className="mt-7 w-64 sm:w-80">
         <div
           className="h-2.5 w-full rounded-full overflow-hidden border border-sky-200/25 p-[2px]"
           style={{ backgroundColor: 'rgba(3, 18, 30, 0.78)' }}

@@ -16,6 +16,7 @@ import {
   buyDecor,
   buyFish,
   buyFoodPack,
+  claimBtmusiqiWheelBonus,
   claimFreeStarterPack,
   consumeFoodUnit,
   createCaseOpening,
@@ -35,10 +36,13 @@ import {
   upgradeTank,
 } from './game/rules';
 import {
+  checkBtmusiqiClaimedAsync,
   createLocalProfile,
+  isBtmusiqiClaimedPersistent,
   loadBestStoredSave,
   loadGameSync,
   loadLocalProfileSync,
+  markBtmusiqiClaimedPersistent,
   requestPersistentStorage,
   saveGameSync,
   saveProfilePermanent,
@@ -127,6 +131,12 @@ export default function App() {
         }
       } catch {
         // ignore corrupt backup
+      }
+    });
+
+    void checkBtmusiqiClaimedAsync(initialProfile?.id).then((claimed) => {
+      if (claimed) {
+        setSave((prev) => (prev.btmusiqiRewardClaimed ? prev : { ...prev, btmusiqiRewardClaimed: true }));
       }
     });
   }, [initialProfile]);
@@ -648,6 +658,30 @@ export default function App() {
     [save, wheelNowMs]
   );
 
+  const btmusiqiClaimed = useMemo(
+    () => Boolean(save.btmusiqiRewardClaimed || isBtmusiqiClaimedPersistent(save.profile?.id)),
+    [save.btmusiqiRewardClaimed, save.profile?.id]
+  );
+
+  const handleClaimBtmusiqi = useCallback(
+    (bet: number) => {
+      if (saveRef.current.btmusiqiRewardClaimed || isBtmusiqiClaimedPersistent(saveRef.current.profile?.id)) {
+        showToast('Bu ödül zaten 1 kez alındı!');
+        return;
+      }
+      const res = claimBtmusiqiWheelBonus(saveRef.current, bet);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      markBtmusiqiClaimedPersistent(saveRef.current.profile?.id);
+      setSave(res.state);
+      soundEngine.playBigWin();
+      showToast('@btmusiqi bonusu: 5 bedava çark eklendi!');
+    },
+    [showToast]
+  );
+
   const selectedFish = useMemo(
     () => save.fish.find((f) => f.uid === selectedFishUid) ?? null,
     [save.fish, selectedFishUid]
@@ -834,6 +868,8 @@ export default function App() {
           cooldownLeftMs={wheelCooldownLeftMs}
           freeSpins={save.wheelFreeSpins ?? 0}
           freeSpinBet={save.wheelFreeSpinBet ?? 100}
+          btmusiqiClaimed={btmusiqiClaimed}
+          onClaimBtmusiqi={handleClaimBtmusiqi}
           onRequestSpin={handleWheelRequestSpin}
           onRevealWin={handleWheelRevealWin}
           onClose={() => setWheelOpen(false)}
