@@ -93,14 +93,135 @@ function smoothGeometryNormals(geo: THREE.BufferGeometry): void {
   norm.needsUpdate = true;
 }
 
+type SwimShaderMode = 'none' | 'lateral' | 'vertical' | 'wing' | 'jelly' | 'seahorse';
+
+interface SwimUniforms {
+  uSwimPhase: { value: number };
+  uSwimAmp: { value: number };
+  uTurnBend: { value: number };
+  uBodyHalfZ: { value: number };
+  uWingHalfX: { value: number };
+}
+
+function getSwimShaderMode(species: FishSpecies): SwimShaderMode {
+  const mf = (species.modelFile || '').toLowerCase();
+  const id = species.id.toLowerCase();
+  if (mf.includes('manta') || mf.includes('eagle_ray') || id.includes('manta') || id.includes('eagle_ray')) {
+    return 'wing';
+  }
+  if (mf.includes('jellyfish') || id.includes('jellyfish')) {
+    return 'jelly';
+  }
+  if (mf.includes('seahorse') || id.includes('seahorse')) {
+    return 'seahorse';
+  }
+  if (
+    mf.includes('dolphin') ||
+    mf.includes('whale') ||
+    mf.includes('orca') ||
+    mf.includes('beluga') ||
+    mf.includes('narwhal') ||
+    id.includes('dolphin') ||
+    id.includes('whale') ||
+    id.includes('orca') ||
+    id.includes('beluga') ||
+    id.includes('narwhal')
+  ) {
+    return 'vertical';
+  }
+  return 'lateral';
+}
+
+function attachSwimShader(
+  mat: THREE.MeshPhysicalMaterial,
+  mode: SwimShaderMode,
+  uniforms: SwimUniforms
+): void {
+  if (mode === 'none') return;
+  mat.customProgramCacheKey = () => `fish-swim-${mode}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSwimPhase = uniforms.uSwimPhase;
+    shader.uniforms.uSwimAmp = uniforms.uSwimAmp;
+    shader.uniforms.uTurnBend = uniforms.uTurnBend;
+    shader.uniforms.uBodyHalfZ = uniforms.uBodyHalfZ;
+    shader.uniforms.uWingHalfX = uniforms.uWingHalfX;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uSwimPhase;
+uniform float uSwimAmp;
+uniform float uTurnBend;
+uniform float uBodyHalfZ;
+uniform float uWingHalfX;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  float halfZ = max(0.05, uBodyHalfZ);
+  // 0.0 at nose (+Z), 1.0 at tail (-Z)
+  float tailT = clamp((halfZ - transformed.z) / (halfZ * 2.0), 0.0, 1.0);
+  ${
+    mode === 'lateral'
+      ? `
+  float bodyFlex = pow(tailT, 1.65);
+  float wave = sin(uSwimPhase - tailT * 4.9) * uSwimAmp * (0.045 + 0.165 * bodyFlex);
+  float turnCurve = uTurnBend * (tailT * tailT - 0.18) * halfZ * 0.34;
+  transformed.x += wave * halfZ + turnCurve;
+  transformed.z -= abs(wave) * 0.08;`
+      : mode === 'vertical'
+      ? `
+  float flukeFlex = pow(tailT, 1.75);
+  float flukeWave = sin(uSwimPhase - tailT * 4.4) * uSwimAmp * (0.025 + 0.17 * flukeFlex);
+  transformed.y += flukeWave * halfZ;
+  float turnCurve = uTurnBend * (tailT * tailT - 0.18) * halfZ * 0.24;
+  transformed.x += turnCurve;`
+      : mode === 'wing'
+      ? `
+  float halfX = max(0.05, uWingHalfX);
+  float wingT = clamp(abs(transformed.x) / halfX, 0.0, 1.0);
+  float flap = sin(uSwimPhase - wingT * 1.95 - tailT * 1.35) * uSwimAmp * (0.28 * pow(wingT, 1.35));
+  transformed.y += flap * halfX;
+  transformed.x += uTurnBend * tailT * tailT * halfZ * 0.14;`
+      : mode === 'jelly'
+      ? `
+  float pulseT = clamp((transformed.y + 0.4) * 0.65, 0.0, 1.0);
+  float radial = 1.0 + sin(uSwimPhase * 1.15 - pulseT * 2.4) * (0.11 * uSwimAmp) * (0.35 + 0.65 * (1.0 - pulseT));
+  transformed.x *= radial;
+  transformed.z *= radial;
+  transformed.x += sin(uSwimPhase * 0.8 + transformed.y * 3.1) * (1.0 - pulseT) * 0.08 * uSwimAmp;`
+      : `
+  float swayT = clamp(tailT, 0.0, 1.0);
+  transformed.x += sin(uSwimPhase * 1.4 - swayT * 3.6) * 0.05 * uSwimAmp * swayT;`
+  }
+}`
+      );
+  };
+}
+
 function upgradeToRealisticFishMaterial(
   src: THREE.MeshStandardMaterial,
-  species: FishSpecies
+  species: FishSpecies,
+  swimMode: SwimShaderMode = 'none',
+  swimUniforms: SwimUniforms | null = null
 ): THREE.MeshPhysicalMaterial {
+  const hasBaseTex = Boolean(src.map);
+  if (src.map) {
+    src.map.colorSpace = THREE.SRGBColorSpace;
+  }
   const mat = new THREE.MeshPhysicalMaterial({
     name: src.name,
     color: src.color.clone(),
     map: src.map,
+    normalMap: src.normalMap,
+    normalScale: src.normalScale ? src.normalScale.clone() : new THREE.Vector2(1, 1),
+    roughnessMap: src.roughnessMap,
+    metalnessMap: src.metalnessMap,
+    aoMap: src.aoMap,
+    aoMapIntensity: src.aoMapIntensity,
+    emissiveMap: src.emissiveMap,
     roughness: src.roughness,
     metalness: src.metalness,
     emissive: src.emissive.clone(),
@@ -112,6 +233,209 @@ function upgradeToRealisticFishMaterial(
     vertexColors: src.vertexColors,
     flatShading: false,
   });
+
+  if (swimMode !== 'none' && swimUniforms) {
+    attachSwimShader(mat, swimMode, swimUniforms);
+  }
+
+  // Real sculpted PBR Mint GLBs carry detailed painted eyes, teeth, gills, lateral lines & scales in baseColor/normal/roughness maps!
+  // Preserve those textures instead of wiping them to flat plastic!
+  if (hasBaseTex) {
+    const pCol = new THREE.Color(species.primaryColor);
+    const isRealShark = species.isShark;
+    let customEnvMap = 0;
+    let clearcoat = isRealShark ? 0.68 : 0.82;
+    let clearcoatRoughness = isRealShark ? 0.18 : 0.12;
+    let iridescence = isRealShark ? 0.08 : 0.24;
+    let iridescenceIOR = 1.38;
+
+    mat.color.set('#ffffff');
+    mat.roughness = isRealShark ? 0.56 : 0.42;
+    mat.metalness = isRealShark ? 0.06 : 0.12;
+    mat.normalScale.setScalar(isRealShark ? 1.15 : 1.0);
+
+    if (species.modelPattern === 'gold_metallic') {
+      mat.color.set('#fde047');
+      mat.metalness = 0.82;
+      mat.roughness = 0.2;
+      mat.emissive.set('#854d0e');
+      mat.emissiveIntensity = 0.18;
+      clearcoat = 1.0;
+      iridescence = 0.52;
+      customEnvMap = 2.0;
+    } else if (species.modelPattern === 'megalodon') {
+      mat.color.lerp(new THREE.Color('#8ea4bf'), 0.48);
+      mat.roughness = 0.46;
+      mat.metalness = 0.12;
+      clearcoat = 0.72;
+    } else if (species.modelPattern === 'tiger') {
+      mat.color.lerp(new THREE.Color('#cbb694'), 0.36);
+      mat.roughness = 0.52;
+    } else if (species.modelPattern === 'mako') {
+      mat.color.lerp(new THREE.Color('#60a5fa'), 0.38);
+      mat.roughness = 0.36;
+      mat.metalness = 0.22;
+      clearcoat = 0.86;
+      iridescence = 0.24;
+    } else if (species.modelPattern === 'emerald_shark') {
+      mat.color.lerp(new THREE.Color('#10b981'), 0.52);
+      mat.emissive.set('#047857');
+      mat.emissiveIntensity = 0.22;
+      mat.metalness = 0.34;
+      clearcoat = 0.9;
+      iridescence = 0.45;
+    } else if (species.modelPattern === 'obsidian_gold') {
+      mat.color.lerp(new THREE.Color('#1f2937'), 0.6);
+      mat.emissive.set('#f59e0b');
+      mat.emissiveIntensity = 0.32;
+      mat.metalness = 0.72;
+      mat.roughness = 0.18;
+      clearcoat = 1.0;
+      customEnvMap = 2.2;
+    } else if (species.modelPattern === 'chrome_mirror') {
+      mat.color.set('#e2e8f0');
+      mat.metalness = 0.92;
+      mat.roughness = 0.09;
+      mat.emissive.set('#0284c7');
+      mat.emissiveIntensity = 0.14;
+      clearcoat = 1.0;
+      iridescence = 0.58;
+      customEnvMap = 2.35;
+    } else if (species.modelPattern === 'iridescent_pearl') {
+      mat.color.lerp(new THREE.Color('#bae6fd'), 0.45);
+      mat.metalness = 0.62;
+      mat.roughness = 0.14;
+      mat.emissive.set('#8b5cf6');
+      mat.emissiveIntensity = 0.28;
+      clearcoat = 1.0;
+      iridescence = 0.88;
+      customEnvMap = 2.2;
+    } else if (species.modelPattern === 'neon_aurora') {
+      mat.color.lerp(new THREE.Color('#67e8f9'), 0.52);
+      mat.metalness = 0.55;
+      mat.roughness = 0.14;
+      mat.emissive.set('#06b6d4');
+      mat.emissiveIntensity = 0.62;
+      clearcoat = 1.0;
+      iridescence = 0.85;
+      customEnvMap = 2.2;
+    } else if (species.modelPattern === 'solar_phoenix') {
+      mat.color.lerp(new THREE.Color('#facc15'), 0.55);
+      mat.metalness = 0.66;
+      mat.roughness = 0.14;
+      mat.emissive.set('#f97316');
+      mat.emissiveIntensity = 0.58;
+      clearcoat = 1.0;
+      iridescence = 0.72;
+      customEnvMap = 2.2;
+    } else if (species.modelPattern === 'celestial_diamond') {
+      mat.color.lerp(new THREE.Color('#f5d0fe'), 0.48);
+      mat.metalness = 0.74;
+      mat.roughness = 0.1;
+      mat.emissive.set('#c026d3');
+      mat.emissiveIntensity = 0.55;
+      clearcoat = 1.0;
+      iridescence = 0.96;
+      customEnvMap = 2.35;
+    } else if (species.modelPattern === 'crimson_inferno') {
+      mat.color.lerp(new THREE.Color('#ef4444'), 0.58);
+      mat.metalness = 0.58;
+      mat.roughness = 0.18;
+      mat.emissive.set('#dc2626');
+      mat.emissiveIntensity = 0.48;
+      clearcoat = 0.95;
+      customEnvMap = 2.1;
+    } else if (species.modelPattern === 'cyber_abyss') {
+      mat.color.lerp(new THREE.Color('#38bdf8'), 0.52);
+      mat.metalness = 0.7;
+      mat.roughness = 0.12;
+      mat.emissive.set('#2563eb');
+      mat.emissiveIntensity = 0.56;
+      clearcoat = 1.0;
+      iridescence = 0.8;
+      customEnvMap = 2.25;
+    } else if (species.modelPattern === 'sakura_koi') {
+      mat.color.lerp(new THREE.Color('#fbcfe8'), 0.48);
+      mat.emissive.set('#f472b6');
+      mat.emissiveIntensity = 0.16;
+      clearcoat = 0.95;
+      iridescence = 0.52;
+    } else if (species.modelPattern === 'sapphire_marlin') {
+      mat.color.lerp(new THREE.Color('#38bdf8'), 0.48);
+      mat.metalness = 0.48;
+      mat.emissive.set('#0284c7');
+      mat.emissiveIntensity = 0.24;
+      clearcoat = 0.96;
+    } else if (species.modelPattern === 'amethyst_betta') {
+      mat.color.lerp(new THREE.Color('#c084fc'), 0.5);
+      mat.metalness = 0.42;
+      mat.emissive.set('#9333ea');
+      mat.emissiveIntensity = 0.24;
+      clearcoat = 1.0;
+      iridescence = 0.78;
+    } else if (species.modelPattern === 'rose_gold') {
+      mat.color.lerp(new THREE.Color('#fda4af'), 0.52);
+      mat.metalness = 0.68;
+      mat.emissive.set('#e11d48');
+      mat.emissiveIntensity = 0.2;
+      clearcoat = 1.0;
+    } else if (species.modelPattern === 'cobalt_viper') {
+      mat.color.lerp(new THREE.Color('#3b82f6'), 0.5);
+      mat.metalness = 0.54;
+      mat.emissive.set('#0284c7');
+      mat.emissiveIntensity = 0.34;
+      clearcoat = 1.0;
+    } else if (species.modelPattern === 'flame_angel') {
+      mat.color.lerp(new THREE.Color('#fb923c'), 0.46);
+      clearcoat = 0.92;
+      iridescence = 0.46;
+    } else if (species.modelPattern === 'kohaku_koi') {
+      mat.color.lerp(new THREE.Color('#f87171'), 0.28);
+      clearcoat = 0.94;
+      iridescence = 0.38;
+    } else if (species.modelPattern === 'ruby_betta') {
+      mat.color.lerp(new THREE.Color('#f43f5e'), 0.46);
+      mat.metalness = 0.38;
+      mat.emissive.set('#881337');
+      mat.emissiveIntensity = 0.16;
+      clearcoat = 1.0;
+      iridescence = 0.72;
+    } else if (species.modelPattern === 'blue_marlin') {
+      mat.color.lerp(new THREE.Color('#60a5fa'), 0.38);
+      mat.metalness = 0.35;
+      clearcoat = 0.94;
+    } else if (species.modelPattern === 'black_clown') {
+      mat.color.lerp(new THREE.Color('#475569'), 0.52);
+    } else if (species.modelPattern === 'blacktip_shark') {
+      mat.color.lerp(new THREE.Color('#e2e8f0'), 0.22);
+    } else if (species.modelTint) {
+      mat.color.lerp(new THREE.Color(species.modelTint), 0.42);
+    } else if (species.modelPattern && species.modelPattern !== 'sunset_coral') {
+      mat.color.lerp(pCol, 0.28);
+    }
+
+    if (species.emissiveColor && !species.modelPattern) {
+      mat.emissive.set(species.emissiveColor);
+      mat.emissiveIntensity = 0.24;
+    }
+    if (swimMode === 'jelly') {
+      mat.transparent = true;
+      mat.opacity = 0.78;
+      mat.emissive.set(species.emissiveColor || species.primaryColor || '#38bdf8');
+      mat.emissiveIntensity = 0.48;
+      clearcoat = 1.0;
+      iridescence = 0.85;
+    }
+
+    mat.clearcoat = clearcoat;
+    mat.clearcoatRoughness = clearcoatRoughness;
+    mat.iridescence = isMobileDevice ? Math.min(iridescence, 0.4) : iridescence;
+    mat.iridescenceIOR = iridescenceIOR;
+    mat.envMapIntensity = customEnvMap > 0 ? customEnvMap : isMobileDevice ? 1.15 : 1.45;
+    mat.side = swimMode === 'jelly' ? THREE.DoubleSide : THREE.FrontSide;
+    mat.needsUpdate = true;
+    return mat;
+  }
 
   const n = mat.name.toLowerCase();
   const isEye = n.includes('eye');
@@ -454,12 +778,13 @@ export function loadFishTemplate(modelFile: string): Promise<LoadedFishTemplate>
       loader.load(
         resolvedUrl,
         (gltf) => {
-          // Smooth all mesh normals once on template load so every instance is silky smooth!
+          // Only run CPU normal welding on low-poly Quaternius meshes — high-poly Mint PBR meshes are already sculpted smooth!
           const smoothed = new Set<THREE.BufferGeometry>();
           gltf.scene.traverse((obj) => {
             if ((obj as THREE.Mesh).isMesh) {
               const mesh = obj as THREE.Mesh;
-              if (mesh.geometry && !smoothed.has(mesh.geometry)) {
+              const posAttr = mesh.geometry?.attributes?.position;
+              if (mesh.geometry && !smoothed.has(mesh.geometry) && posAttr && posAttr.count <= 4500) {
                 smoothed.add(mesh.geometry);
                 smoothGeometryNormals(mesh.geometry);
               }
@@ -477,7 +802,8 @@ export function loadFishTemplate(modelFile: string): Promise<LoadedFishTemplate>
             gltf,
             normScale: 1.0 / maxDim,
             centerOffset: center.negate(),
-          });
+            size,
+          } as LoadedFishTemplate);
         },
         undefined,
         (err) => {
@@ -515,6 +841,17 @@ export function buildFishRig(
   root.add(inner);
 
   const cloned = SkeletonUtils.clone(tpl.gltf.scene) as THREE.Object3D;
+  const clips = tpl.gltf.animations || [];
+  const useSwimShader = clips.length === 0;
+  const swimMode: SwimShaderMode = useSwimShader ? getSwimShaderMode(species) : 'none';
+  const tplSize = (tpl as LoadedFishTemplate & { size?: THREE.Vector3 }).size;
+  const swimUniforms: SwimUniforms = {
+    uSwimPhase: { value: Math.random() * Math.PI * 2 },
+    uSwimAmp: { value: 1.0 },
+    uTurnBend: { value: 0.0 },
+    uBodyHalfZ: { value: tplSize ? Math.max(0.25, tplSize.z * 0.5) : 0.95 },
+    uWingHalfX: { value: tplSize ? Math.max(0.25, tplSize.x * 0.5) : 0.95 },
+  };
 
   cloned.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
@@ -525,12 +862,12 @@ export function buildFishRig(
       if (Array.isArray(mesh.material)) {
         mesh.material = mesh.material.map((m) =>
           (m as THREE.MeshStandardMaterial).isMeshStandardMaterial
-            ? upgradeToRealisticFishMaterial(m as THREE.MeshStandardMaterial, species)
+            ? upgradeToRealisticFishMaterial(m as THREE.MeshStandardMaterial, species, swimMode, swimUniforms)
             : m.clone()
         );
       } else if (mesh.material) {
         mesh.material = (mesh.material as THREE.MeshStandardMaterial).isMeshStandardMaterial
-          ? upgradeToRealisticFishMaterial(mesh.material as THREE.MeshStandardMaterial, species)
+          ? upgradeToRealisticFishMaterial(mesh.material as THREE.MeshStandardMaterial, species, swimMode, swimUniforms)
           : mesh.material.clone();
       }
     }
@@ -545,7 +882,6 @@ export function buildFishRig(
 
   let mixer: THREE.AnimationMixer | null = null;
   const actions: FishRigInstance['actions'] = {};
-  const clips = tpl.gltf.animations || [];
 
   if (clips.length > 0) {
     mixer = new THREE.AnimationMixer(cloned);
@@ -605,16 +941,16 @@ export function buildFishRig(
       const isBurst = animState === 'chase' || animState === 'flee' || animState === 'attack';
       const isEating = animState === 'eat' || animState === 'attack';
 
-      // Smoothly modulate skeletal clip speed with real velocity & behavioral state
+      // Smoothly modulate swim frequency & amplitude with real velocity & behavioral state
       const targetRate = isResting
         ? 0.42
         : animState === 'attack'
-        ? 1.65
+        ? 1.72
         : isBurst
-        ? Math.max(1.28, Math.min(1.85, speedRatio * 1.15))
+        ? Math.max(1.32, Math.min(2.0, speedRatio * 1.22))
         : animState === 'eat'
-        ? 1.32
-        : Math.max(0.65, Math.min(1.38, speedRatio));
+        ? 1.38
+        : Math.max(0.65, Math.min(1.42, speedRatio));
       smoothedRate = THREE.MathUtils.lerp(smoothedRate, targetRate, Math.min(1, clampedDt * 6));
 
       if (rig.mixer) {
@@ -624,20 +960,47 @@ export function buildFishRig(
         rig.mixer.update(clampedDt * smoothedRate);
       }
 
+      if (useSwimShader) {
+        const baseFreq =
+          swimMode === 'wing'
+            ? 2.6
+            : swimMode === 'vertical'
+            ? 4.1
+            : swimMode === 'jelly'
+            ? 2.2
+            : species.isShark
+            ? 4.4
+            : 6.2;
+        swimUniforms.uSwimPhase.value += clampedDt * baseFreq * smoothedRate;
+        const targetAmp = isResting ? 0.35 : isBurst ? 1.48 : 0.95;
+        swimUniforms.uSwimAmp.value = THREE.MathUtils.lerp(
+          swimUniforms.uSwimAmp.value,
+          targetAmp,
+          Math.min(1, clampedDt * 6)
+        );
+        swimUniforms.uTurnBend.value = THREE.MathUtils.lerp(
+          swimUniforms.uTurnBend.value,
+          THREE.MathUtils.clamp(-turnRate, -1.1, 1.1),
+          Math.min(1, clampedDt * 7)
+        );
+      }
+
       // Rhythmic living gill-breathing pulse + natural turn-flex yaw + eating chomp pitch
       breathPhase += clampedDt * (isResting ? 1.55 : isBurst ? 4.3 : 2.5);
       const breath = Math.sin(breathPhase);
-      const targetFlex = THREE.MathUtils.clamp(-turnRate * 0.22, -0.22, 0.22);
+      const targetFlex = useSwimShader
+        ? THREE.MathUtils.clamp(-turnRate * 0.1, -0.1, 0.1)
+        : THREE.MathUtils.clamp(-turnRate * 0.22, -0.22, 0.22);
       flexYaw = THREE.MathUtils.lerp(flexYaw, targetFlex, Math.min(1, clampedDt * 7));
       const targetEatPitch = isEating ? Math.sin(breathPhase * 2.1) * 0.08 : 0;
       eatPitch = THREE.MathUtils.lerp(eatPitch, targetEatPitch, Math.min(1, clampedDt * 10));
 
-      const breathX = 1 + breath * (isResting ? 0.014 : isBurst ? 0.032 : 0.02);
+      const breathX = 1 + breath * (isResting ? 0.012 : isBurst ? 0.026 : 0.016);
       const lungeZ = isEating ? 1 + Math.max(0, Math.sin(breathPhase * 2.4)) * 0.055 : 1;
-      inner.scale.set(breathX, 1 - (breathX - 1) * 0.4, lungeZ);
+      inner.scale.set(breathX, 1 - (breathX - 1) * 0.38, lungeZ);
       inner.rotation.y = baseYaw + flexYaw;
       inner.rotation.x = eatPitch;
-      inner.position.y = Math.sin(breathPhase * 0.55) * (isResting ? 0.035 : 0.018);
+      inner.position.y = Math.sin(breathPhase * 0.55) * (isResting ? 0.035 : swimMode === 'jelly' ? 0.08 : 0.018);
     },
   };
 
@@ -780,11 +1143,11 @@ async function processThumbQueue() {
       rig.customUpdate(0.18, 1);
     }
 
-    if (sp.id === 'manta_ray' || sp.id === 'spotted_eagle_ray') {
+    if (sp.id.includes('manta') || sp.id.includes('eagle_ray')) {
       thumbCam!.position.set(1.75, 1.05, 1.25);
       thumbCam!.lookAt(0, 0, 0);
       rig.root.rotation.set(0.12, 0.35, -0.08);
-    } else if (sp.id === 'moon_jellyfish') {
+    } else if (sp.id.includes('jellyfish')) {
       thumbCam!.position.set(2.05, -0.1, 0.42);
       thumbCam!.lookAt(0, -0.12, 0);
       rig.root.rotation.set(0.08, 0.2, 0);

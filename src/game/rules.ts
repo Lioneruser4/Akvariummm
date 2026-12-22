@@ -1066,8 +1066,8 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       const r = raw as Record<string, unknown>;
       if (typeof r.x === 'number' && typeof r.z === 'number' && Number.isFinite(r.x) && Number.isFinite(r.z)) {
         decorTransforms[id] = {
-          x: Math.max(-34, Math.min(34, r.x)),
-          z: Math.max(-8, Math.min(6, r.z)),
+          x: Math.max(-52, Math.min(52, r.x)),
+          z: Math.max(-12, Math.min(10, r.z)),
           rotY: typeof r.rotY === 'number' && Number.isFinite(r.rotY) ? r.rotY : 0,
         };
       }
