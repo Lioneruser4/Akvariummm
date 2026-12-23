@@ -33,6 +33,7 @@ export interface Aquarium3DCallbacks {
   onFishFight?: (attackerUid: string, victimUid: string) => void;
   onDecorSelect?: (decorId: string | null) => void;
   onDecorMove?: (decorId: string, x: number, z: number, rotY: number) => void;
+  onPearlClick?: () => void;
 }
 
 export interface Aquarium3DController {
@@ -41,6 +42,7 @@ export interface Aquarium3DController {
   syncCarcasses: (carcassList: TankCarcass[]) => void;
   syncDecorations: (activeIds: string[], transforms?: Record<string, DecorTransform>) => void;
   setDecorEditMode: (enabled: boolean, selectedDecorId?: string | null) => void;
+  setFeedMode: (enabled: boolean) => void;
   setLightMode: (mode: AquariumLightMode) => void;
   setScreenState: (state: GameScreenState) => void;
   setSelectedFish: (fishUid: string | null) => void;
@@ -1168,12 +1170,88 @@ export function createAquarium3D(
   const fishHitGroup = new THREE.Group();
   const eggHitGroup = new THREE.Group();
   const carcassHitGroup = new THREE.Group();
-  scene.add(fishHitGroup, eggHitGroup, carcassHitGroup);
+  const pearlHitGroup = new THREE.Group();
+  scene.add(fishHitGroup, eggHitGroup, carcassHitGroup, pearlHitGroup);
 
   const hitSphereGeo = new THREE.SphereGeometry(1, 8, 8);
-  const decorHitGeo = new THREE.CylinderGeometry(2.6, 2.8, 5.2, 10);
+  const decorHitGeo = new THREE.CylinderGeometry(4.6, 5.0, 9.6, 10);
   const invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
   const pelletGeo = new THREE.SphereGeometry(0.2, 10, 10);
+
+  // Floating clickable Golden Treasure Pearls (instant cash pickup inside the 3D tank!)
+  interface PearlActor {
+    id: string;
+    group: THREE.Group;
+    ring: THREE.Mesh;
+    hitMesh: THREE.Mesh;
+    baseY: number;
+    baseX: number;
+    phase: number;
+    life: number;
+  }
+  const pearls: PearlActor[] = [];
+  let pearlSpawnTimer = 6.0;
+  const pearlCoreGeo = new THREE.SphereGeometry(0.92, 18, 16);
+  const pearlRingGeo = new THREE.TorusGeometry(1.42, 0.08, 10, 28);
+  const pearlCoreMat = new THREE.MeshStandardMaterial({
+    color: '#fef08a',
+    emissive: '#f59e0b',
+    emissiveIntensity: 0.95,
+    metalness: 0.85,
+    roughness: 0.14,
+  });
+  const pearlRingMat = new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    transparent: true,
+    opacity: 0.9,
+  });
+  const pearlGlowMat = new THREE.MeshBasicMaterial({
+    color: '#fef9c3',
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  const pearlGlowGeo = new THREE.SphereGeometry(1.25, 14, 12);
+
+  function spawnTreasurePearl() {
+    if (pearls.length >= 3) return;
+    const id = `pearl_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(pearlCoreGeo, pearlCoreMat);
+    const glow = new THREE.Mesh(pearlGlowGeo, pearlGlowMat);
+    const ring = new THREE.Mesh(pearlRingGeo, pearlRingMat);
+    group.add(glow, core, ring);
+
+    const bx = (Math.random() - 0.5) * (BOUNDS.maxX * 1.5);
+    const by = BOUNDS.minY + 4 + Math.random() * Math.max(12, BOUNDS.maxY - 12);
+    const bz = -2.5 + Math.random() * 7.5;
+    group.position.set(bx, by, bz);
+
+    const hitMesh = new THREE.Mesh(hitSphereGeo, invisibleMat);
+    hitMesh.scale.setScalar(2.4);
+    hitMesh.position.copy(group.position);
+    hitMesh.userData = { pearlId: id };
+    pearlHitGroup.add(hitMesh);
+    scene.add(group);
+    pearls.push({
+      id,
+      group,
+      ring,
+      hitMesh,
+      baseX: bx,
+      baseY: by,
+      phase: Math.random() * Math.PI * 2,
+      life: 0,
+    });
+  }
+
+  function removePearlAt(idx: number) {
+    const p = pearls[idx];
+    if (!p) return;
+    scene.remove(p.group);
+    pearlHitGroup.remove(p.hitMesh);
+    pearls.splice(idx, 1);
+  }
 
   const selectRing = new THREE.Mesh(
     new THREE.TorusGeometry(1.15, 0.06, 8, 32),
@@ -1184,15 +1262,16 @@ export function createAquarium3D(
   scene.add(selectRing);
 
   const decorSelectRing = new THREE.Mesh(
-    new THREE.RingGeometry(2.3, 2.75, 36),
+    new THREE.RingGeometry(4.2, 4.9, 36),
     new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
   );
   decorSelectRing.rotation.x = -Math.PI / 2;
-  decorSelectRing.position.y = 0.14;
+  decorSelectRing.position.y = 0.16;
   decorSelectRing.visible = false;
   scene.add(decorSelectRing);
 
   let decorEditMode = false;
+  let feedModeActive = false;
   let selectedDecorId: string | null = null;
   let draggingDecorId: string | null = null;
   const _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -1437,7 +1516,7 @@ export function createAquarium3D(
       inst.group.rotation.y = targetRotY;
       const hm = decorHitMap.get(id);
       if (hm) {
-        hm.position.set(targetX, 2.5, targetZ);
+        hm.position.set(targetX, 4.6, targetZ);
       }
     }
     updateDecorRing();
@@ -1868,13 +1947,28 @@ export function createAquarium3D(
       }
     }
 
-    // 3. Fish selection
-    const fishHits = raycaster.intersectObjects(fishHitGroup.children, false);
-    if (fishHits.length > 0) {
-      const uid = fishHits[0].object.userData.fishUid as string;
-      if (uid) {
-        callbacks.onFishClick(uid);
+    // 2b. Floating Golden Treasure Pearls (instant cash bonus!)
+    const pHits = raycaster.intersectObjects(pearlHitGroup.children, false);
+    if (pHits.length > 0) {
+      const pid = pHits[0].object.userData.pearlId as string;
+      const idx = pearls.findIndex((p) => p.id === pid);
+      if (idx >= 0) {
+        emitBurst3D(pearls[idx].group.position, '#fde047', 14);
+        removePearlAt(idx);
+        callbacks.onPearlClick?.();
         return;
+      }
+    }
+
+    // 3. Fish selection (skip when feedMode is ON so tapping over a fish drops food pellets directly!)
+    if (!feedModeActive) {
+      const fishHits = raycaster.intersectObjects(fishHitGroup.children, false);
+      if (fishHits.length > 0) {
+        const uid = fishHits[0].object.userData.fishUid as string;
+        if (uid) {
+          callbacks.onFishClick(uid);
+          return;
+        }
       }
     }
 
@@ -2053,6 +2147,29 @@ export function createAquarium3D(
     for (const actor of carcassMap.values()) {
       actor.group.position.y = actor.baseY + Math.sin(elapsed * 1.1 + actor.phase) * 0.14;
       actor.hitMesh.position.copy(actor.group.position);
+    }
+
+    // Spawn & animate floating Golden Treasure Pearls
+    if (screenState === 'playing') {
+      pearlSpawnTimer -= dt;
+      if (pearlSpawnTimer <= 0) {
+        spawnTreasurePearl();
+        pearlSpawnTimer = 14 + Math.random() * 10;
+      }
+    }
+    for (let i = pearls.length - 1; i >= 0; i--) {
+      const p = pearls[i];
+      p.life += dt;
+      p.group.position.x = p.baseX + Math.sin(elapsed * 0.75 + p.phase) * 1.25;
+      p.group.position.y = p.baseY + Math.sin(elapsed * 1.55 + p.phase) * 0.9;
+      p.ring.rotation.x = elapsed * 1.8 + p.phase;
+      p.ring.rotation.y = elapsed * 1.1;
+      const pulse = 1 + Math.sin(elapsed * 3.6 + p.phase) * 0.08;
+      p.group.scale.setScalar(pulse);
+      p.hitMesh.position.copy(p.group.position);
+      if (p.life > 45) {
+        removePearlAt(i);
+      }
     }
 
     for (let i = pellets.length - 1; i >= 0; i--) {
@@ -2665,6 +2782,9 @@ export function createAquarium3D(
         controls.enabled = true;
       }
       updateDecorRing();
+    },
+    setFeedMode(enabled) {
+      feedModeActive = enabled;
     },
     setLightMode(mode) {
       applyLightMode(mode);

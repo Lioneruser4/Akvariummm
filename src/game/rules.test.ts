@@ -20,6 +20,9 @@ import {
   buyDecor,
   buyFish,
   buyFoodPack,
+  canClaimDailyReward,
+  claimDailyMission,
+  claimDailyReward,
   claimFreeStarterPack,
   claimPassiveIncome,
   createCaseOpening,
@@ -27,6 +30,9 @@ import {
   createInitialSaveState,
   discardCarcass,
   EGG_INTERVAL_MS,
+  getMissionStatuses,
+  getTreasurePearlValue,
+  trackMissionProgress,
   feedFishWithFood,
   getEggIntervalMsForSpecies,
   getFishSellValue,
@@ -192,13 +198,13 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     WHEEL_SEGMENTS.filter(pred).reduce((sum, s) => sum + s.weight, 0);
   const weightSum = sumW(() => true);
   assert.ok(Math.abs(weightSum - 100) < 0.001, `wheel weight sum ${weightSum}`);
-  assert.ok(Math.abs(sumW((s) => s.multiplier === 1 && !s.bonusSpins) - 40) < 0.001);
-  assert.ok(Math.abs(sumW((s) => (s.multiplier === 1.5 || s.multiplier === 2) && !s.bonusSpins) - 30) < 0.001);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 1 && !s.bonusSpins) - 30) < 0.001);
+  assert.ok(Math.abs(sumW((s) => (s.multiplier === 1.5 || s.multiplier === 2) && !s.bonusSpins) - 34) < 0.001);
   assert.ok(Math.abs(sumW((s) => s.multiplier === 100 && !s.bonusSpins) - 1) < 0.001);
-  assert.ok(Math.abs(sumW((s) => s.multiplier === 0 && !s.bonusSpins) - 19) < 0.001);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 0 && !s.bonusSpins) - 16) < 0.001);
   assert.ok(
     Math.abs(
-      sumW((s) => Boolean(s.bonusSpins) || (s.multiplier !== 0 && s.multiplier !== 1 && s.multiplier !== 1.5 && s.multiplier !== 2 && s.multiplier !== 100)) - 10
+      sumW((s) => Boolean(s.bonusSpins) || (s.multiplier !== 0 && s.multiplier !== 1 && s.multiplier !== 1.5 && s.multiplier !== 2 && s.multiplier !== 100)) - 19
     ) < 0.001
   );
 
@@ -353,38 +359,38 @@ test('fish fight damage is gradual and only rarely fatal at critically low HP', 
   assert.equal(fatal.state.carcasses[0].cause, 'fight');
 });
 
-test('real-time eggs spawn at 6h intervals (2 per 12h) and pause until uncollected egg is collected', () => {
+test('fast real-time eggs spawn at 15m base interval and pause until uncollected egg is collected', () => {
   const now = Date.now();
   const base = createInitialSaveState();
   const singleFish = { ...base.fish[0], hunger: 100, lastEggAt: now };
   const s0 = { ...base, fish: [singleFish], eggs: [], lastTickAt: now };
 
-  // At 3h -> no egg yet
-  const at3h = applyRealTimeElapsed(s0, 3 * 3600 * 1000, now + 3 * 3600 * 1000);
-  assert.equal(at3h.newEggs.length, 0);
+  // At half interval (7.5m) -> no egg yet
+  const atHalf = applyRealTimeElapsed(s0, EGG_INTERVAL_MS * 0.5, now + EGG_INTERVAL_MS * 0.5);
+  assert.equal(atHalf.newEggs.length, 0);
 
-  // At 6h -> exactly 1 egg
-  const at6h = applyRealTimeElapsed(s0, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS);
-  assert.equal(at6h.newEggs.length, 1);
-  assert.equal(at6h.state.eggs.length, 1);
+  // At 15m -> exactly 1 egg
+  const atFull = applyRealTimeElapsed(s0, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS);
+  assert.equal(atFull.newEggs.length, 1);
+  assert.equal(atFull.state.eggs.length, 1);
 
-  // Another 6h WITHOUT collecting -> MUST NOT lay a second egg
-  const at12hUncollected = applyRealTimeElapsed(
-    at6h.state,
+  // Another 15m WITHOUT collecting -> MUST NOT lay a second egg
+  const atDoubleUncollected = applyRealTimeElapsed(
+    atFull.state,
     EGG_INTERVAL_MS,
     now + EGG_INTERVAL_MS * 2
   );
-  assert.equal(at12hUncollected.newEggs.length, 0);
-  assert.equal(at12hUncollected.state.eggs.length, 1);
+  assert.equal(atDoubleUncollected.newEggs.length, 0);
+  assert.equal(atDoubleUncollected.state.eggs.length, 1);
 
-  // Collect egg, wait 6h -> lays 2nd egg cleanly
+  // Collect egg, wait 15m -> lays 2nd egg cleanly
   const collected = {
-    ...at6h.state,
-    fish: at6h.state.fish.map((f) => ({ ...f, hunger: 100 })),
-    eggs: at6h.state.eggs.map((e) => ({ ...e, collected: true })),
+    ...atFull.state,
+    fish: atFull.state.fish.map((f) => ({ ...f, hunger: 100 })),
+    eggs: atFull.state.eggs.map((e) => ({ ...e, collected: true })),
   };
-  const afterCollect6h = applyRealTimeElapsed(collected, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS * 2);
-  assert.equal(afterCollect6h.newEggs.length, 1);
+  const afterCollect = applyRealTimeElapsed(collected, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS * 2);
+  assert.equal(afterCollect.newEggs.length, 1);
 
   // Cheaper fish lay eggs strictly faster than expensive fish
   const cheapMs = getEggIntervalMsForSpecies(getSpeciesById('neon_tetra'));
@@ -443,4 +449,38 @@ test('decor can be sold for 50% refund and passive aquarium income accumulates s
     multiplier: 5,
   });
 });
+
+test('daily rewards, daily missions, and golden pearls provide extra earning paths cleanly', () => {
+  const day1Ms = new Date(2026, 11, 20, 12, 0, 0).getTime();
+  const day2Ms = new Date(2026, 11, 21, 12, 0, 0).getTime();
+  let s = createInitialSaveState();
+
+  assert.equal(canClaimDailyReward(s, day1Ms), true);
+  const d1 = claimDailyReward(s, day1Ms);
+  assert.equal(d1.ok, true);
+  if (d1.ok) {
+    assert.equal(d1.streak, 1);
+    assert.equal(d1.state.balance, s.balance + d1.tier.cash);
+    assert.equal(canClaimDailyReward(d1.state, day1Ms), false);
+    assert.equal(claimDailyReward(d1.state, day1Ms).ok, false);
+    const d2 = claimDailyReward(d1.state, day2Ms);
+    assert.equal(d2.ok, true);
+    if (d2.ok) assert.equal(d2.streak, 2);
+    s = d1.state;
+  }
+
+  // Track 5 feed pellet drops -> unlocks m_feed_5 mission
+  s = trackMissionProgress(s, 'feed', 5, day1Ms);
+  const status = getMissionStatuses(s, day1Ms).find((m) => m.def.id === 'm_feed_5');
+  assert.equal(status?.ready, true);
+  const mClaim = claimDailyMission(s, 'm_feed_5', day1Ms);
+  assert.equal(mClaim.ok, true);
+  if (mClaim.ok) {
+    assert.ok(mClaim.state.balance > s.balance);
+    assert.equal(claimDailyMission(mClaim.state, 'm_feed_5', day1Ms).ok, false);
+  }
+
+  assert.ok(getTreasurePearlValue(s, () => 0.5) >= 60);
+});
+
 

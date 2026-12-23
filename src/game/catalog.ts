@@ -3425,31 +3425,105 @@ export interface WheelSegment {
 }
 
 /**
- * 16 balanced slices summing to weight 100.00 (22.5° per slice):
- * - 1x ×1 (40.0%)
- * - 1.5x ×2 (15.0% total) + 2x ×1 (15.0%) = 30.0%
- * - 0x ×3 (19.0% total, NEVER consecutive!)
+ * 16 balanced lucky slices summing to weight 100.00 (22.5° per slice):
+ * - 1x ×1 (30.0%)
+ * - 1.5x ×2 (16.0% total) + 2x ×1 (18.0%) = 34.0%
+ * - 0x ×3 (16.0% total, NEVER consecutive!)
  * - 100x★ ×1 (1.0%)
- * - Others total 10.0%: 3x (2.6%), 5x (1.6%), 10x (1.0%), 5SPIN (3.5%), 50x★ (0.6%), 75x★ (0.4%), 500x★ (0.2%), 1000x★ (0.1%)
+ * - Lucky high tiers total 19.0%: 3x (5.5%), 5x (3.5%), 10x (2.2%), 5SPIN (4.8%), 50x★ (1.4%), 75x★ (0.9%), 500x★ (0.4%), 1000x★ (0.3%)
  */
 export const WHEEL_SEGMENTS: WheelSegment[] = [
-  { multiplier: 0, label: '0x', color: '#334155', weight: 6.33 },
-  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 7.5 },
-  { multiplier: 50, label: '50x★', color: '#d97706', weight: 0.6 },
-  { multiplier: 2, label: '2x', color: '#2563eb', weight: 15.0 },
-  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 2.6 },
-  { multiplier: 0, label: '0x', color: '#0f172a', weight: 6.33 },
+  { multiplier: 0, label: '0x', color: '#334155', weight: 5.33 },
+  { multiplier: 1.5, label: '1.5x', color: '#0284c7', weight: 8.0 },
+  { multiplier: 50, label: '50x★', color: '#d97706', weight: 1.4 },
+  { multiplier: 2, label: '2x', color: '#2563eb', weight: 18.0 },
+  { multiplier: 3, label: '3x', color: '#7c3aed', weight: 5.5 },
+  { multiplier: 0, label: '0x', color: '#0f172a', weight: 5.33 },
   { multiplier: 100, label: '100x★', color: '#b45309', weight: 1.0 },
-  { multiplier: 1, label: '1x', color: '#0d9488', weight: 40.0 },
-  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 7.5 },
-  { multiplier: 75, label: '75x★', color: '#ea580c', weight: 0.4 },
-  { multiplier: 0, label: '0x', color: '#1e293b', weight: 6.34 },
-  { multiplier: 0, label: '5SPIN', color: '#059669', weight: 3.5, bonusSpins: 5 },
-  { multiplier: 5, label: '5x', color: '#c026d3', weight: 1.6 },
-  { multiplier: 500, label: '500x★', color: '#9f1239', weight: 0.2 },
-  { multiplier: 10, label: '10x', color: '#dc2626', weight: 1.0 },
-  { multiplier: 1000, label: '1000x★', color: '#a16207', weight: 0.1 },
+  { multiplier: 1, label: '1x', color: '#0d9488', weight: 30.0 },
+  { multiplier: 1.5, label: '1.5x', color: '#0369a1', weight: 8.0 },
+  { multiplier: 75, label: '75x★', color: '#ea580c', weight: 0.9 },
+  { multiplier: 0, label: '0x', color: '#1e293b', weight: 5.34 },
+  { multiplier: 0, label: '5SPIN', color: '#059669', weight: 4.8, bonusSpins: 5 },
+  { multiplier: 5, label: '5x', color: '#c026d3', weight: 3.5 },
+  { multiplier: 500, label: '500x★', color: '#9f1239', weight: 0.4 },
+  { multiplier: 10, label: '10x', color: '#dc2626', weight: 2.2 },
+  { multiplier: 1000, label: '1000x★', color: '#a16207', weight: 0.3 },
 ];
+
+export const DAILY_REWARDS: Array<{
+  day: number;
+  cash: number;
+  freeSpins?: number;
+  foodId?: string;
+  foodQty?: number;
+}> = [
+  { day: 1, cash: 500, foodId: 'food_spirulina', foodQty: 6 },
+  { day: 2, cash: 1000, freeSpins: 2 },
+  { day: 3, cash: 1800, foodId: 'food_shrimp', foodQty: 6 },
+  { day: 4, cash: 3000, freeSpins: 3 },
+  { day: 5, cash: 5000, foodId: 'food_epic_pellet', foodQty: 5 },
+  { day: 6, cash: 8500, freeSpins: 5 },
+  { day: 7, cash: 15000, freeSpins: 5, foodId: 'food_gold', foodQty: 5 },
+];
+
+export const DAILY_MISSION_DEFS: Array<{
+  id: string;
+  metric: 'feed' | 'egg' | 'pearl' | 'wheel' | 'case' | 'clean';
+  target: number;
+  rewardCash: number;
+  rewardFoodId?: string;
+  rewardFoodQty?: number;
+  label: Record<'tr' | 'az' | 'en', string>;
+}> = [
+  {
+    id: 'm_feed_5',
+    metric: 'feed',
+    target: 5,
+    rewardCash: 450,
+    rewardFoodId: 'food_spirulina',
+    rewardFoodQty: 4,
+    label: { tr: 'Balıklara 5 yem at', az: 'Balıqlara 5 yem at', en: 'Drop 5 food pellets' },
+  },
+  {
+    id: 'm_pearl_3',
+    metric: 'pearl',
+    target: 3,
+    rewardCash: 750,
+    label: { tr: '3 altın inci topla', az: '3 qızıl inci yığ', en: 'Collect 3 golden pearls' },
+  },
+  {
+    id: 'm_egg_2',
+    metric: 'egg',
+    target: 2,
+    rewardCash: 900,
+    label: { tr: '2 yumurta topla veya sat', az: '2 yumurta yığ və ya sat', en: 'Collect or sell 2 eggs' },
+  },
+  {
+    id: 'm_wheel_3',
+    metric: 'wheel',
+    target: 3,
+    rewardCash: 1200,
+    label: { tr: 'Çarkı 3 kez çevir', az: 'Çarxı 3 dəfə fırlat', en: 'Spin the wheel 3 times' },
+  },
+  {
+    id: 'm_case_1',
+    metric: 'case',
+    target: 1,
+    rewardCash: 1500,
+    rewardFoodId: 'food_shrimp',
+    rewardFoodQty: 4,
+    label: { tr: '1 kasa aç', az: '1 kasa aç', en: 'Open 1 case' },
+  },
+  {
+    id: 'm_pearl_8',
+    metric: 'pearl',
+    target: 8,
+    rewardCash: 2500,
+    label: { tr: '8 altın inci topla', az: '8 qızıl inci yığ', en: 'Collect 8 golden pearls' },
+  },
+];
+
 
 export const SHOP_FISH_CATALOG: FishSpecies[] = FISH_CATALOG.filter((f) => !f.caseOnly).sort(
   (a, b) => a.buyPrice - b.buyPrice

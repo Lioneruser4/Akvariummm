@@ -1,5 +1,7 @@
 import {
   CASE_CATALOG,
+  DAILY_MISSION_DEFS,
+  DAILY_REWARDS,
   DECOR_CATALOG,
   FISH_CATALOG,
   FOOD_CATALOG,
@@ -17,6 +19,7 @@ import {
   CaseDefinition,
   CaseOdds,
   CaseOpeningResult,
+  DailyMissionMetric,
   FishSpecies,
   FoodDefinition,
   GameSaveData,
@@ -285,24 +288,24 @@ export function createCaseOpening(
   };
 }
 
-export const EGG_INTERVAL_MS = 6 * 60 * 60 * 1000; // Base cycle (clownfish = 6h = 2 eggs/12h)
+export const EGG_INTERVAL_MS = 15 * 60 * 1000; // Base cycle (clownfish = 15 min)
 
 /**
- * Cheaper fish lay eggs faster; rare/expensive trophy fish take longer.
+ * Fast, rewarding egg cycle: cheaper fish lay eggs every few minutes; rare trophy fish take longer.
  * Still pauses automatically until the player collects the pending egg!
  */
 export function getEggIntervalMsForSpecies(sp: FishSpecies): number {
-  const hour = 60 * 60 * 1000;
+  const min = 60 * 1000;
   const price = sp.sellPrice;
-  if (price <= 32) return 4 * hour;
-  if (price <= 45) return 5 * hour;
-  if (price <= 150) return 6 * hour;
-  if (price <= 500) return 8 * hour;
-  if (price <= 1500) return 10 * hour;
-  if (price <= 5000) return 13 * hour;
-  if (price <= 15000) return 16 * hour;
-  if (price <= 60000) return 20 * hour;
-  return 24 * hour;
+  if (price <= 32) return 6 * min;
+  if (price <= 45) return 10 * min;
+  if (price <= 150) return 15 * min;
+  if (price <= 500) return 25 * min;
+  if (price <= 1500) return 40 * min;
+  if (price <= 5000) return 60 * min;
+  if (price <= 15000) return 90 * min;
+  if (price <= 60000) return 120 * min;
+  return 180 * min;
 }
 
 export function createFishInstance(
@@ -1034,6 +1037,161 @@ export function toggleDecor(state: GameSaveData, decorId: string): GameSaveData 
   };
 }
 
+export function getDayKey(nowMs = Date.now()): string {
+  const d = new Date(nowMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function canClaimDailyReward(state: GameSaveData, nowMs = Date.now()): boolean {
+  return state.lastDailyRewardDay !== getDayKey(nowMs);
+}
+
+export function getNextDailyRewardTier(state: GameSaveData, nowMs = Date.now()) {
+  const today = getDayKey(nowMs);
+  const prevStreak = Math.max(0, state.dailyRewardStreak ?? 0);
+  if (state.lastDailyRewardDay === today) {
+    const idx = Math.max(0, (prevStreak - 1) % DAILY_REWARDS.length);
+    return DAILY_REWARDS[idx];
+  }
+  const yesterday = getDayKey(nowMs - DAY_MS);
+  const nextStreak = state.lastDailyRewardDay === yesterday ? (prevStreak % DAILY_REWARDS.length) + 1 : 1;
+  return DAILY_REWARDS[nextStreak - 1];
+}
+
+export function claimDailyReward(
+  state: GameSaveData,
+  nowMs = Date.now()
+): {
+  ok: true;
+  state: GameSaveData;
+  tier: (typeof DAILY_REWARDS)[number];
+  streak: number;
+} | { ok: false; error: string } {
+  const today = getDayKey(nowMs);
+  if (state.lastDailyRewardDay === today) {
+    return { ok: false, error: 'Bugünkü ödülünü zaten aldın!' };
+  }
+  const yesterday = getDayKey(nowMs - DAY_MS);
+  const prevStreak = Math.max(0, state.dailyRewardStreak ?? 0);
+  const nextStreak = state.lastDailyRewardDay === yesterday ? (prevStreak % DAILY_REWARDS.length) + 1 : 1;
+  const tier = DAILY_REWARDS[nextStreak - 1];
+
+  const nextFoods = { ...state.foodInventory };
+  if (tier.foodId && tier.foodQty) {
+    nextFoods[tier.foodId] = (nextFoods[tier.foodId] ?? 0) + tier.foodQty;
+  }
+
+  return {
+    ok: true,
+    tier,
+    streak: nextStreak,
+    state: {
+      ...state,
+      balance: state.balance + tier.cash,
+      foodInventory: nextFoods,
+      wheelFreeSpins: (state.wheelFreeSpins ?? 0) + (tier.freeSpins ?? 0),
+      wheelFreeSpinBet:
+        tier.freeSpins && !(state.wheelFreeSpinBet && state.wheelFreeSpinBet > 0)
+          ? Math.max(100, Math.min(1000, Math.round(state.balance * 0.1) || 100))
+          : state.wheelFreeSpinBet,
+      lastDailyRewardDay: today,
+      dailyRewardStreak: nextStreak,
+    },
+  };
+}
+
+export function ensureMissionDay(state: GameSaveData, nowMs = Date.now()): GameSaveData {
+  const today = getDayKey(nowMs);
+  if (state.missionDay === today) return state;
+  return {
+    ...state,
+    missionDay: today,
+    missionProgress: {},
+    missionClaimed: [],
+  };
+}
+
+export function trackMissionProgress(
+  state: GameSaveData,
+  metric: DailyMissionMetric,
+  delta = 1,
+  nowMs = Date.now()
+): GameSaveData {
+  const synced = ensureMissionDay(state, nowMs);
+  const prev = synced.missionProgress ?? {};
+  const nextVal = Math.max(0, (prev[metric] ?? 0) + delta);
+  return {
+    ...synced,
+    missionProgress: {
+      ...prev,
+      [metric]: nextVal,
+    },
+  };
+}
+
+export function getMissionStatuses(state: GameSaveData, nowMs = Date.now()) {
+  const today = getDayKey(nowMs);
+  const sameDay = state.missionDay === today;
+  const progressMap = sameDay ? state.missionProgress ?? {} : {};
+  const claimedSet = new Set(sameDay ? state.missionClaimed ?? [] : []);
+  return DAILY_MISSION_DEFS.map((def) => {
+    const progress = Math.min(def.target, progressMap[def.metric] ?? 0);
+    const claimed = claimedSet.has(def.id);
+    const ready = !claimed && progress >= def.target;
+    return { def, progress, claimed, ready };
+  });
+}
+
+export function claimDailyMission(
+  state: GameSaveData,
+  missionId: string,
+  nowMs = Date.now()
+): { ok: true; state: GameSaveData; rewardCash: number; rewardFoodQty?: number; rewardFoodId?: string } | { ok: false; error: string } {
+  const synced = ensureMissionDay(state, nowMs);
+  const def = DAILY_MISSION_DEFS.find((m) => m.id === missionId);
+  if (!def) return { ok: false, error: 'Görev bulunamadı.' };
+  const claimed = synced.missionClaimed ?? [];
+  if (claimed.includes(def.id)) {
+    return { ok: false, error: 'Bu ödül zaten alındı.' };
+  }
+  const progress = synced.missionProgress?.[def.metric] ?? 0;
+  if (progress < def.target) {
+    return { ok: false, error: 'Görev henüz tamamlanmadı.' };
+  }
+  const nextFoods = { ...synced.foodInventory };
+  if (def.rewardFoodId && def.rewardFoodQty) {
+    nextFoods[def.rewardFoodId] = (nextFoods[def.rewardFoodId] ?? 0) + def.rewardFoodQty;
+  }
+  return {
+    ok: true,
+    rewardCash: def.rewardCash,
+    rewardFoodId: def.rewardFoodId,
+    rewardFoodQty: def.rewardFoodQty,
+    state: {
+      ...synced,
+      balance: synced.balance + def.rewardCash,
+      foodInventory: nextFoods,
+      missionClaimed: [...claimed, def.id],
+    },
+  };
+}
+
+export function getTreasurePearlValue(state: GameSaveData, rng: () => number = Math.random): number {
+  const fishValue = state.fish.reduce((sum, f) => sum + getFishSellValue(f), 0);
+  const base = Math.max(85, Math.min(25000, Math.round(fishValue * 0.025 + state.tankLevel * 60)));
+  const roll = 0.75 + rng() * 0.85;
+  return Math.max(60, Math.round(base * roll));
+}
+
+export function getClaimableRewardsCount(state: GameSaveData, nowMs = Date.now()): number {
+  const daily = canClaimDailyReward(state, nowMs) ? 1 : 0;
+  const missions = getMissionStatuses(state, nowMs).filter((m) => m.ready).length;
+  return daily + missions;
+}
+
 export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | null = null): GameSaveData {
   if (!raw || typeof raw !== 'object') return createInitialSaveState(fallbackProfile);
   const obj = raw as Record<string, unknown>;
@@ -1220,6 +1378,31 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
             multiplier: Number((obj.pendingWheelWin as Record<string, unknown>).multiplier ?? 0),
           }
         : null,
+    lastDailyRewardDay: typeof obj.lastDailyRewardDay === 'string' ? obj.lastDailyRewardDay : null,
+    dailyRewardStreak:
+      typeof obj.dailyRewardStreak === 'number' && Number.isFinite(obj.dailyRewardStreak)
+        ? Math.max(0, Math.floor(obj.dailyRewardStreak))
+        : 0,
+    missionDay: typeof obj.missionDay === 'string' ? obj.missionDay : null,
+    missionProgress:
+      obj.missionProgress && typeof obj.missionProgress === 'object'
+        ? (Object.fromEntries(
+            Object.entries(obj.missionProgress as Record<string, unknown>)
+              .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
+              .map(([k, v]) => [k, Math.max(0, Math.floor(v as number))])
+          ) as Record<string, number>)
+        : {},
+    missionClaimed: Array.isArray(obj.missionClaimed)
+      ? (obj.missionClaimed as unknown[]).filter((x): x is string => typeof x === 'string')
+      : [],
+    totalPearlsCollected:
+      typeof obj.totalPearlsCollected === 'number' && Number.isFinite(obj.totalPearlsCollected)
+        ? Math.max(0, Math.floor(obj.totalPearlsCollected))
+        : 0,
+    totalWheelSpins:
+      typeof obj.totalWheelSpins === 'number' && Number.isFinite(obj.totalWheelSpins)
+        ? Math.max(0, Math.floor(obj.totalWheelSpins))
+        : 0,
   };
 }
 

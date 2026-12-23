@@ -198,7 +198,7 @@ const TR: TranslationPack = {
   wheelSpinning: 'Dönüyor...',
   wheelWin: 'Tebrikler! Kazandın:',
   wheelLose: '0x geldi — bu sefer olmadı!',
-  wheelRuleNote: 'Süresiz çevirme · 1x %40 · 1.5x-2x %30 · Diğerleri %10 · 100x %1 ★',
+  wheelRuleNote: 'Süresiz çevirme · 1x %30 · 0x %16 · 1.5x-2x %34 · Yüksekler %20 · 100x %1 ★',
   close: 'Kapat',
   skip: 'Atla',
   fast: 'Hızlı',
@@ -294,7 +294,7 @@ const AZ: TranslationPack = {
   wheelSpinning: 'Fırlanır...',
   wheelWin: 'Təbriklər! Qazandın:',
   wheelLose: '0x çıxdı — bu dəfə alınmadı!',
-  wheelRuleNote: 'Limitsiz · 1x %40 · 1.5x-2x %30 · Digərləri %10 · 100x %1 ★',
+  wheelRuleNote: 'Limitsiz · 1x %30 · 0x %16 · 1.5x-2x %34 · Yüksəklər %20 · 100x %1 ★',
   close: 'Bağla',
   skip: 'Keç',
   fast: 'Sürətli',
@@ -390,7 +390,7 @@ const EN: TranslationPack = {
   wheelSpinning: 'Spinning...',
   wheelWin: 'Congrats! You won:',
   wheelLose: 'Landed on 0x — better luck next spin!',
-  wheelRuleNote: 'Unlimited spins · 1x 40% · 1.5x-2x 30% · Others 10% · 100x 1% ★',
+  wheelRuleNote: 'Unlimited · 1x 30% · 0x 16% · 1.5x-2x 34% · High Tiers 20% · 100x 1% ★',
   close: 'Close',
   skip: 'Skip',
   fast: 'Fast',
@@ -432,15 +432,28 @@ export function temperamentLabel(id: 'peaceful' | 'shark', lang: LangCode): stri
 }
 
 export function formatHoursLoc(hours: number, lang: LangCode): string {
+  if (hours < 1) {
+    const mins = Math.max(1, Math.round(hours * 60));
+    if (lang === 'en') return `${mins}m`;
+    if (lang === 'az') return `${mins} dəq`;
+    return `${mins} dk`;
+  }
   if (hours >= 24) {
     const days = hours / 24;
     const num = Number.isInteger(days) ? `${days}` : `${days.toFixed(1)}`;
     if (lang === 'en') return `${num}d`;
     return `${num} gün`;
   }
-  const h = Math.round(hours);
-  if (lang === 'en') return `${h}h`;
-  if (lang === 'az') return `${h} saat`;
-  return `${h} saat`;
+  const h = Math.floor(hours);
+  const remMin = Math.round((hours - h) * 60);
+  if (remMin >= 5 && remMin < 55) {
+    if (lang === 'en') return `${h}h ${remMin}m`;
+    if (lang === 'az') return `${h}s ${remMin}d`;
+    return `${h}s ${remMin}dk`;
+  }
+  const rounded = Math.round(hours);
+  if (lang === 'en') return `${rounded}h`;
+  if (lang === 'az') return `${rounded} saat`;
+  return `${rounded} saat`;
 }
 

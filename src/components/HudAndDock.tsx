@@ -7,6 +7,7 @@ import {
   Crown,
   Disc3,
   Fish,
+  Gift,
   Home,
   Maximize2,
   Moon,
@@ -56,7 +57,9 @@ interface HudAndDockProps {
   lightMode: 'day' | 'reef' | 'night';
   selectedFish: OwnedFish | null;
   pendingIncome: number;
+  claimableRewardsCount: number;
   onClaimIncome: () => void;
+  onOpenRewards: () => void;
   onSelectTab: (tab: DockTab) => void;
   onToggleFeedMode: () => void;
   onCycleLightMode: () => void;
@@ -71,7 +74,6 @@ interface HudAndDockProps {
   onResetZoom: () => void;
   onSelectFood: (foodId: string) => void;
   onBuyFood: (foodId: string) => void;
-  onFeedSingleFish: (fishUid: string) => void;
   onBuyFish: (speciesId: string) => void;
   onSellFish: (fishUid: string) => void;
   onBuyDecor: (decorId: string) => void;
@@ -101,7 +103,9 @@ export function HudAndDock({
   lightMode,
   selectedFish,
   pendingIncome,
+  claimableRewardsCount,
   onClaimIncome,
+  onOpenRewards,
   onSelectTab,
   onToggleFeedMode,
   onCycleLightMode,
@@ -116,7 +120,6 @@ export function HudAndDock({
   onResetZoom,
   onSelectFood,
   onBuyFood,
-  onFeedSingleFish,
   onBuyFish,
   onSellFish,
   onBuyDecor,
@@ -220,8 +223,39 @@ export function HudAndDock({
           )}
         </div>
 
-        {/* Top-Right Active Food Indicator + Player Name + Audio + Menu */}
+        {/* Top-Right Active Food Indicator + Rewards + Player Name + Audio + Menu */}
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="hud-rewards-btn"
+            onClick={() => {
+              soundEngine.playTap();
+              onOpenRewards();
+            }}
+            className="relative h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-2xl border text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.96] transition-transform"
+            style={{
+              background:
+                claimableRewardsCount > 0
+                  ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
+                  : 'linear-gradient(180deg, rgba(10, 40, 62, 0.94) 0%, rgba(5, 22, 36, 0.94) 100%)',
+              borderColor: claimableRewardsCount > 0 ? '#fef08a' : 'rgba(253,224,71,0.45)',
+              color: claimableRewardsCount > 0 ? '#041824' : '#fde047',
+              boxShadow:
+                claimableRewardsCount > 0
+                  ? '0 0 18px rgba(245,183,39,0.52)'
+                  : '0 8px 20px rgba(0,0,0,0.34)',
+            }}
+            title="Günlük Ödül & Görevler"
+          >
+            <Gift className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">{lang === 'en' ? 'Rewards' : lang === 'az' ? 'Mükafat' : 'Ödül'}</span>
+            {claimableRewardsCount > 0 && (
+              <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-mono-num font-extrabold flex items-center justify-center leading-none">
+                {claimableRewardsCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -360,22 +394,20 @@ export function HudAndDock({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onFeedSingleFish(selectedFish.uid)}
-              className="py-2 rounded-lg text-xs font-bold text-[#041824] bg-[#38bdf8] hover:bg-[#7dd3fc] cursor-pointer"
-            >
-              {t.feed} (x{activeFoodCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => onSellFish(selectedFish.uid)}
-              className="py-2 rounded-lg text-xs font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
-            >
-              {t.sell} ({formatCoins(getFishSellValue(selectedFish))})
-            </button>
+          <div className="text-[10px] text-sky-200/80 mb-2 text-center">
+            {lang === 'en'
+              ? 'To feed, open the food bowl & drop pellets into the water.'
+              : lang === 'az'
+              ? 'Yedirtmək üçün yem qabını açıb suya yem at.'
+              : 'Beslemek için sağdaki Yem Kabı ile suya yem at.'}
           </div>
+          <button
+            type="button"
+            onClick={() => onSellFish(selectedFish.uid)}
+            className="w-full py-2 rounded-lg text-xs font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+          >
+            {t.sell} ({formatCoins(getFishSellValue(selectedFish))})
+          </button>
         </div>
       )}
 
@@ -1155,22 +1187,13 @@ export function HudAndDock({
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onFeedSingleFish(fish.uid)}
-                              className="py-1.5 rounded-lg text-xs font-bold text-[#041824] bg-[#38bdf8] cursor-pointer"
-                            >
-                              Besle
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onSellFish(fish.uid)}
-                              className="py-1.5 rounded-lg text-xs font-bold text-[#052113] bg-[#4ade80] cursor-pointer"
-                            >
-                              Sat ({formatCoins(sellVal)})
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onSellFish(fish.uid)}
+                            className="w-full py-1.5 rounded-lg text-xs font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                          >
+                            {lang === 'en' ? 'Sell' : 'Sat'} ({formatCoins(sellVal)})
+                          </button>
                         </div>
                       );
                     })}

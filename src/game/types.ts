@@ -281,6 +281,34 @@ export interface GameSaveData {
   qualityMode?: 'auto' | 'low' | 'high';
   lastIncomeClaimAt?: number;
   pendingWheelWin?: { ticketId: string; winAmount: number; bet: number; multiplier: number } | null;
+  lastDailyRewardDay?: string | null;
+  dailyRewardStreak?: number;
+  missionDay?: string | null;
+  missionProgress?: Record<string, number>;
+  missionClaimed?: string[];
+  totalPearlsCollected?: number;
+  totalWheelSpins?: number;
 }
 
 export type FishPersonality = 'shy' | 'playful' | 'social' | 'lazy' | 'guardian' | 'hunter';
+
+export type DailyMissionMetric = 'feed' | 'egg' | 'pearl' | 'wheel' | 'case' | 'clean';
+
+export interface DailyMissionDef {
+  id: string;
+  metric: DailyMissionMetric;
+  target: number;
+  rewardCash: number;
+  rewardFoodId?: string;
+  rewardFoodQty?: number;
+  label: Record<'tr' | 'az' | 'en', string>;
+}
+
+export interface DailyRewardTier {
+  day: number;
+  cash: number;
+  freeSpins?: number;
+  foodId?: string;
+  foodQty?: number;
+}
+

@@ -781,10 +781,12 @@ function normalizeFerrari(clone: THREE.Object3D, targetLen = 5.6): THREE.Vector3
   return size.multiplyScalar(scaleFactor);
 }
 
+const DECOR_WORLD_SCALE = 1.95;
+
 export function buildDecorInstance(def: DecorDefinition): DecorInstance {
   const root = new THREE.Group();
   root.position.set(def.defaultX, 0.05, def.defaultZ);
-  root.scale.setScalar(def.scale);
+  root.scale.setScalar(def.scale * DECOR_WORLD_SCALE);
 
   if (isFerrariKind(def.kind)) {
     const pal = FERRARI_PALETTES[def.kind];

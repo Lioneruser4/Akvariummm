@@ -4,6 +4,7 @@ import { CaseOpeningModal } from './components/CaseOpeningModal';
 import { HudAndDock } from './components/HudAndDock';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MoneyWheelModal, WheelSpinTicket } from './components/MoneyWheelModal';
+import { RewardsModal } from './components/RewardsModal';
 import { TitleScreen } from './components/TitleScreen';
 import { Aquarium3DController, AquariumLightMode, createAquarium3D } from './game/aquarium3d';
 import { soundEngine } from './game/audio';
@@ -16,6 +17,8 @@ import {
   buyDecor,
   buyFish,
   buyFoodPack,
+  claimDailyMission,
+  claimDailyReward,
   claimFreeStarterPack,
   claimPassiveIncome,
   consumeFoodUnit,
@@ -24,8 +27,10 @@ import {
   createInitialSaveState,
   discardCarcass,
   feedFishWithFood,
+  getClaimableRewardsCount,
   getFishSellValue,
   getPendingPassiveIncome,
+  getTreasurePearlValue,
   hatchEgg,
   sanitizeSaveData,
   sellAllEggs,
@@ -34,6 +39,7 @@ import {
   sellFish,
   spinMoneyWheel,
   toggleDecor,
+  trackMissionProgress,
   upgradeTank,
 } from './game/rules';
 import {
@@ -102,6 +108,7 @@ export default function App() {
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const [activeCase, setActiveCase] = useState<CaseOpeningResult | null>(null);
   const [wheelOpen, setWheelOpen] = useState(false);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
   const [showLoading, setShowLoading] = useState(true);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
@@ -186,6 +193,41 @@ export default function App() {
     soundEngine.setMuted(save.muted);
   }, [save]);
 
+  // Ensure offline hunger & egg timers ALWAYS advance even while tab/app is closed or backgrounded
+  useEffect(() => {
+    const flushTimestamp = () => {
+      saveGameSync({ ...saveRef.current, lastTickAt: Date.now() });
+    };
+    const handleVisibility = () => {
+      if (document.hidden) {
+        flushTimestamp();
+        return;
+      }
+      const now = Date.now();
+      const deltaMs = now - saveRef.current.lastTickAt;
+      if (deltaMs > 5000) {
+        const res = applyRealTimeElapsed(saveRef.current, deltaMs, now);
+        setSave(res.state);
+        if (res.starved.length > 0) {
+          soundEngine.playFishDied();
+          showToast(
+            res.starved.length === 1
+              ? `${getSpeciesById(res.starved[0].speciesId).name} sen yokken açlıktan öldü!`
+              : `${res.starved.length} balık sen yokken açlıktan öldü!`
+          );
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', flushTimestamp);
+    window.addEventListener('beforeunload', flushTimestamp);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', flushTimestamp);
+      window.removeEventListener('beforeunload', flushTimestamp);
+    };
+  }, [showToast]);
+
   useEffect(() => {
     document.body.dataset.state = screenState;
     sceneRef.current?.setScreenState(screenState);
@@ -197,10 +239,16 @@ export default function App() {
       if (!target) return;
       const sp = getSpeciesById(target.speciesId);
       soundEngine.playEggCollect();
-      setSave((prev) => ({
-        ...prev,
-        eggs: prev.eggs.map((e) => (e.uid === eggUid ? { ...e, collected: true } : e)),
-      }));
+      setSave((prev) =>
+        trackMissionProgress(
+          {
+            ...prev,
+            eggs: prev.eggs.map((e) => (e.uid === eggUid ? { ...e, collected: true } : e)),
+          },
+          'egg',
+          1
+        )
+      );
       showToast(`${sp.name} yumurtası toplandı (${formatCoins(target.value)})!`);
     },
     [showToast]
@@ -211,12 +259,29 @@ export default function App() {
       const res = discardCarcass(saveRef.current, carcassUid);
       if (!res.ok) return;
       const bonus = 15;
-      setSave({ ...res.state, balance: res.state.balance + bonus });
+      setSave(trackMissionProgress({ ...res.state, balance: res.state.balance + bonus }, 'clean', 1));
       soundEngine.playCoin();
       showToast(`Ölü balık temizlendi! (+${formatCoins(bonus)})`);
     },
     [showToast]
   );
+
+  const handlePearlClick = useCallback(() => {
+    const reward = getTreasurePearlValue(saveRef.current);
+    setSave((prev) =>
+      trackMissionProgress(
+        {
+          ...prev,
+          balance: prev.balance + reward,
+          totalPearlsCollected: (prev.totalPearlsCollected ?? 0) + 1,
+        },
+        'pearl',
+        1
+      )
+    );
+    soundEngine.playCoin();
+    showToast(`Altın inci! +${formatCoins(reward)}`);
+  }, [showToast]);
 
   const handleFishClickInWorld = useCallback((fishUid: string) => {
     soundEngine.playBubble(1.2);
@@ -232,7 +297,7 @@ export default function App() {
       showToast(res.error);
       return null;
     }
-    setSave(res.state);
+    setSave(trackMissionProgress(res.state, 'feed', 1));
     soundEngine.playFeedPlop();
     return res.food.id;
   }, [showToast]);
@@ -350,6 +415,7 @@ export default function App() {
         onFishFight: handleFishFight,
         onDecorSelect: handleDecorSelectInWorld,
         onDecorMove: handleDecorMoveInWorld,
+        onPearlClick: handlePearlClick,
       },
       saveRef.current.fish,
       saveRef.current.eggs,
@@ -366,6 +432,7 @@ export default function App() {
   }, [
     handleEggClickInWorld,
     handleCarcassClick,
+    handlePearlClick,
     handleFishClickInWorld,
     handleWaterTapFeed,
     handleFishFedWithFood,
@@ -396,6 +463,10 @@ export default function App() {
   }, [decorEditMode, selectedDecorId]);
 
   useEffect(() => {
+    sceneRef.current?.setFeedMode(feedMode);
+  }, [feedMode]);
+
+  useEffect(() => {
     sceneRef.current?.setSelectedFish(selectedFishUid);
   }, [selectedFishUid]);
 
@@ -408,10 +479,10 @@ export default function App() {
     sceneRef.current?.setTankBounds(tier.worldHalfWidth, tier.maxY);
   }, [save.tankLevel]);
 
-  // Pause 3D WebGL loop while Case/Wheel fullscreen modals are open so phones stay silky smooth!
+  // Pause 3D WebGL loop while Case/Wheel/Rewards fullscreen modals are open so phones stay silky smooth!
   useEffect(() => {
-    sceneRef.current?.setSuspended(Boolean(activeCase || wheelOpen));
-  }, [activeCase, wheelOpen]);
+    sceneRef.current?.setSuspended(Boolean(activeCase || wheelOpen || rewardsOpen));
+  }, [activeCase, wheelOpen, rewardsOpen]);
 
   useEffect(() => {
     sceneRef.current?.setQualityMode(save.qualityMode ?? 'auto');
@@ -452,7 +523,35 @@ export default function App() {
     [save, incomeClock]
   );
 
-  // Real-time egg laying (2 eggs per 12h per fish, paused until collected) is handled inside applyRealTimeElapsed both online & offline!
+  const claimableRewardsCount = useMemo(
+    () => getClaimableRewardsCount(save, incomeClock),
+    [save, incomeClock]
+  );
+
+  const handleClaimDailyReward = useCallback(() => {
+    const res = claimDailyReward(saveRef.current);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    setSave(res.state);
+    soundEngine.playCoin();
+    showToast(`${res.streak}. Gün ödülü: +${formatCoins(res.tier.cash)}${res.tier.freeSpins ? ` +${res.tier.freeSpins} SPIN` : ''}!`);
+  }, [showToast]);
+
+  const handleClaimMission = useCallback(
+    (missionId: string) => {
+      const res = claimDailyMission(saveRef.current, missionId);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      setSave(res.state);
+      soundEngine.playCoin();
+      showToast(`Görev ödülü: +${formatCoins(res.rewardCash)}!`);
+    },
+    [showToast]
+  );
 
   const handleLogin = useCallback(
     (name: string) => {
@@ -473,24 +572,6 @@ export default function App() {
     setScreenState('playing');
     soundEngine.playBubble(1.1);
   }, []);
-
-  const handleFeedSingleFish = useCallback(
-    (fishUid: string) => {
-      const current = saveRef.current;
-      const target = current.fish.find((f) => f.uid === fishUid);
-      if (!target) return;
-      const cRes = consumeFoodUnit(current, current.selectedFoodId);
-      if (!cRes.ok) {
-        showToast(cRes.error);
-        return;
-      }
-      const next = feedFishWithFood(cRes.state, fishUid, cRes.food.id);
-      setSave(next);
-      soundEngine.playFeedPlop();
-      showToast(`${getSpeciesById(target.speciesId).name} beslendi (+büyüme)!`);
-    },
-    [showToast]
-  );
 
   const handleBuyFood = (foodId: string) => {
     const res = buyFoodPack(saveRef.current, foodId);
@@ -571,11 +652,17 @@ export default function App() {
     }
     const result = createCaseOpening(caseId);
     soundEngine.playClick();
-    setSave((prev) => ({
-      ...prev,
-      balance: prev.balance - caseDef.price,
-      totalCasesOpened: prev.totalCasesOpened + 1,
-    }));
+    setSave((prev) =>
+      trackMissionProgress(
+        {
+          ...prev,
+          balance: prev.balance - caseDef.price,
+          totalCasesOpened: prev.totalCasesOpened + 1,
+        },
+        'case',
+        1
+      )
+    );
     setActiveCase(result);
   };
 
@@ -622,7 +709,7 @@ export default function App() {
   const handleSellEgg = (eggUid: string) => {
     const res = sellEgg(saveRef.current, eggUid);
     if (!res.ok) return;
-    setSave(res.state);
+    setSave(trackMissionProgress(res.state, 'egg', 1));
     soundEngine.playCoin();
     showToast(`${res.species.name} yumurtası satıldı: +${formatCoins(res.earned)}`);
   };
@@ -630,7 +717,7 @@ export default function App() {
   const handleSellAllEggs = () => {
     const res = sellAllEggs(saveRef.current);
     if (res.count === 0) return;
-    setSave(res.state);
+    setSave(trackMissionProgress(res.state, 'egg', res.count));
     soundEngine.playCoin();
     showToast(`${res.count} yumurta satıldı: +${formatCoins(res.earned)}`);
   };
@@ -706,15 +793,22 @@ export default function App() {
             }
           : null;
       // Deduct bet immediately (unless free spin) AND store crash-safe pendingWheelWin!
-      setSave((prev) => ({
-        ...prev,
-        balance: res.usedFreeSpin ? prev.balance : Math.max(0, prev.balance - res.effectiveBet),
-        lastWheelMultiplier: res.bonusSpins > 0 ? null : res.multiplier,
-        lastWheelSpinAt: res.state.lastWheelSpinAt,
-        wheelFreeSpins: res.state.wheelFreeSpins,
-        wheelFreeSpinBet: res.state.wheelFreeSpinBet,
-        pendingWheelWin: pending,
-      }));
+      setSave((prev) =>
+        trackMissionProgress(
+          {
+            ...prev,
+            balance: res.usedFreeSpin ? prev.balance : Math.max(0, prev.balance - res.effectiveBet),
+            lastWheelMultiplier: res.bonusSpins > 0 ? null : res.multiplier,
+            lastWheelSpinAt: res.state.lastWheelSpinAt,
+            wheelFreeSpins: res.state.wheelFreeSpins,
+            wheelFreeSpinBet: res.state.wheelFreeSpinBet,
+            pendingWheelWin: pending,
+            totalWheelSpins: (prev.totalWheelSpins ?? 0) + 1,
+          },
+          'wheel',
+          1
+        )
+      );
       const ticket: WheelSpinTicket = {
         ticketId,
         segmentIndex: res.segmentIndex,
@@ -804,7 +898,9 @@ export default function App() {
           lightMode={lightMode}
           selectedFish={selectedFish}
           pendingIncome={pendingIncome}
+          claimableRewardsCount={claimableRewardsCount}
           onClaimIncome={handleClaimIncome}
+          onOpenRewards={() => setRewardsOpen(true)}
           onSelectTab={(tab) => {
             if (tab !== 'none') {
               setDecorEditMode(false);
@@ -838,7 +934,6 @@ export default function App() {
             showToast(`${getFoodById(id).name} ✓`);
           }}
           onBuyFood={handleBuyFood}
-          onFeedSingleFish={handleFeedSingleFish}
           onBuyFish={handleBuyFish}
           onSellFish={handleSellFish}
           onBuyDecor={handleBuyDecor}
@@ -955,6 +1050,16 @@ export default function App() {
           onClaimFood={handleClaimFood}
           onOpenAnother={handleOpenCase}
           onClose={() => setActiveCase(null)}
+        />
+      )}
+
+      {rewardsOpen && (
+        <RewardsModal
+          save={save}
+          lang={lang}
+          onClaimDaily={handleClaimDailyReward}
+          onClaimMission={handleClaimMission}
+          onClose={() => setRewardsOpen(false)}
         />
       )}
 
