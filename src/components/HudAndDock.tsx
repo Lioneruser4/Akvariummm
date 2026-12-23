@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import {
+  Archive,
   ArrowUpCircle,
   BarChart3,
   Box,
@@ -12,6 +14,7 @@ import {
   Maximize2,
   Moon,
   Move,
+  Palette,
   Pause,
   ShoppingBag,
   Sparkles,
@@ -22,6 +25,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -33,18 +37,28 @@ import {
   PERSONALITY_META,
   RARITIES,
   SHOP_FISH_CATALOG,
+  STORAGE_UPGRADES,
+  TANK_THEMES,
   TANK_UPGRADES,
   TEMPERAMENT_LABELS,
+  UPGRADE_TRACKS,
   formatCoins,
   getDecorById,
   getFishPersonality,
   getFoodById,
   getSpeciesById,
+  getStorageTier,
   getTankTier,
 } from '../game/catalog';
 import { LangCode, formatHoursLoc, getText, rarityLabel, temperamentLabel } from '../game/i18n';
-import { getCaseDropStats, getCaseMinReturnValue, getEggIntervalMsForSpecies, getFishSellValue } from '../game/rules';
-import { DockTab, GameSaveData, OwnedFish } from '../game/types';
+import {
+  getCaseMinReturnValue,
+  getEggIntervalMsForSpecies,
+  getFishSellValue,
+  getUpgradeLevel,
+  getUpgradeNextPrice,
+} from '../game/rules';
+import { DockTab, GameSaveData, OwnedFish, UpgradeTrackId } from '../game/types';
 import { soundEngine } from '../game/audio';
 import { CaseSvg, CoinSvg, DecorPreviewIcon, EggSvg, FishPreviewIcon } from './FishPreviewIcon';
 
@@ -66,6 +80,12 @@ interface HudAndDockProps {
   onOpenWheel: () => void;
   onRescueStarterFish: () => void;
   onUpgradeTank: () => void;
+  onUpgradeStorage: () => void;
+  onBuyUpgrade: (id: UpgradeTrackId) => void;
+  onSelectTheme: (themeId: string) => void;
+  onMoveToStorage: (fishUid: string) => void;
+  onMoveFromStorage: (fishUid: string) => void;
+  onSellStoredFish: (fishUid: string) => void;
   onToggleDockHidden: () => void;
   onToggleMute: () => void;
   onPause: () => void;
@@ -112,6 +132,12 @@ export function HudAndDock({
   onOpenWheel,
   onRescueStarterFish,
   onUpgradeTank,
+  onUpgradeStorage,
+  onBuyUpgrade,
+  onSelectTheme,
+  onMoveToStorage,
+  onMoveFromStorage,
+  onSellStoredFish,
   onToggleDockHidden,
   onToggleMute,
   onPause,
@@ -133,9 +159,14 @@ export function HudAndDock({
   onDiscardCarcass,
   onCloseSelectedFish,
 }: HudAndDockProps) {
+  const [inventoryView, setInventoryView] = useState<'tank' | 'storage'>('tank');
   const t = getText(lang);
   const tankTier = getTankTier(save.tankLevel);
   const nextTankTier = TANK_UPGRADES.find((tier) => tier.level === tankTier.level + 1) ?? null;
+  const storageTier = getStorageTier(save.storageLevel ?? 1);
+  const nextStorageTier = STORAGE_UPGRADES.find((tier) => tier.level === storageTier.level + 1) ?? null;
+  const storedFishList = save.storedFish ?? [];
+  const totalStoredFishValue = storedFishList.reduce((sum, f) => sum + getFishSellValue(f), 0);
   const activeSpecies = selectedFish ? getSpeciesById(selectedFish.speciesId) : null;
   const activeFood = getFoodById(save.selectedFoodId);
   const activeFoodCount = save.foodInventory[activeFood.id] ?? 0;
@@ -147,10 +178,11 @@ export function HudAndDock({
   const totalFishValue = sortedFishByValue.reduce((sum, row) => sum + row.value, 0);
   const ownedDecors = save.ownedDecorIds.map((id) => getDecorById(id));
   const totalDecorValue = ownedDecors.reduce((sum, d) => sum + d.price, 0);
-  const totalNetWorth = save.balance + totalFishValue + totalEggValue + totalDecorValue;
+  const totalNetWorth = save.balance + totalFishValue + totalStoredFishValue + totalEggValue + totalDecorValue;
   const mostExpensive = sortedFishByValue[0] ?? null;
   const rarePlusCount = sortedFishByValue.filter((row) => row.species.rarity === 'gold' || row.species.rarity === 'legendary').length;
   const sharkCount = sortedFishByValue.filter((row) => row.species.isShark).length;
+  const ownedThemeSet = new Set(save.ownedThemeIds ?? ['ocean_blue']);
 
   return (
     <div className="hud-safe-shell fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
@@ -394,20 +426,20 @@ export function HudAndDock({
             </div>
           </div>
 
-          <div className="text-[10px] text-sky-200/80 mb-2 text-center">
+          <div className="text-[10px] text-sky-200/80 mb-1.5 text-center">
             {lang === 'en'
               ? 'To feed, open the food bowl & drop pellets into the water.'
               : lang === 'az'
               ? 'Yedirtmək üçün yem qabını açıb suya yem at.'
               : 'Beslemek için sağdaki Yem Kabı ile suya yem at.'}
           </div>
-          <button
-            type="button"
-            onClick={() => onSellFish(selectedFish.uid)}
-            className="w-full py-2 rounded-lg text-xs font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
-          >
-            {t.sell} ({formatCoins(getFishSellValue(selectedFish))})
-          </button>
+          <div className="w-full py-1.5 px-2 rounded-lg text-[10px] font-semibold text-amber-200/90 bg-amber-950/40 border border-amber-400/25 text-center">
+            {lang === 'en'
+              ? 'To sell this fish, open the Aquarium menu below.'
+              : lang === 'az'
+              ? 'Satmaq üçün alt menyudan Akvarium bölməsini aç.'
+              : 'Balığı satmak için alt menüden Akvaryum sekmesini aç.'}
+          </div>
         </div>
       )}
 
@@ -906,6 +938,156 @@ export function HudAndDock({
                     </div>
                   </div>
 
+                  {/* Storage (Depo) Capacity Upgrade Banner */}
+                  <div
+                    className="rounded-xl p-3 border flex flex-wrap items-center justify-between gap-3"
+                    style={{
+                      background: 'linear-gradient(90deg, rgba(50, 26, 78, 0.92) 0%, rgba(24, 18, 48, 0.94) 100%)',
+                      borderColor: '#a78bfa',
+                    }}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-violet-500/20 border border-violet-400/45 flex items-center justify-center shrink-0">
+                        <Archive className="w-5 h-5 text-violet-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-sm text-white">
+                          {lang === 'en' ? 'Fish Storage' : lang === 'az' ? 'Balıq Anbarı' : 'Balık Deposu'}: {storageTier.name[lang]} (Lv {storageTier.level}/{STORAGE_UPGRADES.length})
+                        </div>
+                        <div className="text-[11px] font-mono-num text-violet-200/85">
+                          {storedFishList.length}/{storageTier.capacity}
+                          {nextStorageTier && (
+                            <> → <strong className="text-[#fde047]">{nextStorageTier.capacity}</strong> ({nextStorageTier.name[lang]})</>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {nextStorageTier ? (
+                      <button
+                        type="button"
+                        data-testid="upgrade-storage-btn"
+                        onClick={onUpgradeStorage}
+                        className="px-4 py-2 rounded-xl text-xs font-display font-bold cursor-pointer whitespace-nowrap"
+                        style={{
+                          backgroundColor: save.balance >= nextStorageTier.price ? '#a78bfa' : 'rgba(148,163,184,0.28)',
+                          color: save.balance >= nextStorageTier.price ? '#0f0724' : '#cbd5e1',
+                        }}
+                      >
+                        {lang === 'en' ? 'Expand Storage' : lang === 'az' ? 'Anbarı Böyüt' : 'Depoyu Büyüt'} · {formatCoins(nextStorageTier.price)}
+                      </button>
+                    ) : (
+                      <span className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#fde047] bg-[#f5b727]/15 border border-[#f5b727]/35">
+                        {t.tankMax}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Functional Equipment Upgrades */}
+                  <div className="rounded-xl p-2.5 border border-emerald-400/30 bg-[#071f31]/85 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-display font-bold text-emerald-300">
+                      <Zap className="w-3.5 h-3.5" />
+                      {lang === 'en' ? 'Aquarium Upgrades' : lang === 'az' ? 'Akvarium Yüksəltmələri' : 'Akvaryum Yükseltmeleri'}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {UPGRADE_TRACKS.map((track) => {
+                        const lvl = getUpgradeLevel(save, track.id);
+                        const nextPrice = getUpgradeNextPrice(save, track.id);
+                        const canAfford = nextPrice !== null && save.balance >= nextPrice;
+                        return (
+                          <div
+                            key={track.id}
+                            className="rounded-lg p-2.5 border flex flex-col justify-between gap-2 bg-[#0a263a]/90"
+                            style={{ borderColor: `${track.color}55` }}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="font-display font-bold text-xs text-white truncate">{track.name[lang]}</div>
+                                <span className="text-[10px] font-mono-num font-bold shrink-0" style={{ color: track.color }}>
+                                  Lv {lvl}/{track.maxLevel}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-sky-200/70 mt-0.5 leading-snug">{track.desc[lang]}</div>
+                              <div className="mt-1 text-[10px] font-mono-num font-bold" style={{ color: track.color }}>
+                                {track.effectLabel(lvl, lang)}
+                              </div>
+                              <div className="flex gap-1 mt-1.5">
+                                {Array.from({ length: track.maxLevel }).map((_, i) => (
+                                  <div
+                                    key={i}
+                                    className="h-1 flex-1 rounded-full"
+                                    style={{ backgroundColor: i < lvl ? track.color : 'rgba(255,255,255,0.14)' }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                            {nextPrice !== null ? (
+                              <button
+                                type="button"
+                                onClick={() => onBuyUpgrade(track.id)}
+                                className="w-full py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
+                                style={{
+                                  backgroundColor: canAfford ? track.color : 'rgba(148,163,184,0.24)',
+                                  color: canAfford ? '#041824' : '#cbd5e1',
+                                }}
+                              >
+                                {lang === 'en' ? 'Upgrade' : lang === 'az' ? 'Yüksəlt' : 'Yükselt'} · {formatCoins(nextPrice)}
+                              </button>
+                            ) : (
+                              <div className="w-full py-1 rounded-lg text-center text-[10px] font-bold text-[#fde047] bg-[#f5b727]/15 border border-[#f5b727]/35">
+                                MAX
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Buyable Flat Solid Aquarium Backdrop Themes */}
+                  <div className="rounded-xl p-2.5 border border-sky-300/25 bg-[#071f31]/85 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-display font-bold text-sky-200">
+                      <Palette className="w-3.5 h-3.5 text-[#38bdf8]" />
+                      {lang === 'en' ? 'Backdrop Themes' : lang === 'az' ? 'Arxa Fon Temaları' : 'Akvaryum Temaları'}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {TANK_THEMES.map((theme) => {
+                        const owned = ownedThemeSet.has(theme.id) || theme.price === 0;
+                        const active = (save.activeThemeId ?? 'ocean_blue') === theme.id;
+                        const canAfford = save.balance >= theme.price;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => onSelectTheme(theme.id)}
+                            className="rounded-lg p-2 border text-left flex flex-col gap-1.5 cursor-pointer transition-transform active:scale-[0.97]"
+                            style={{
+                              backgroundColor: 'rgba(10, 34, 52, 0.92)',
+                              borderColor: active ? theme.accent : 'rgba(255,255,255,0.14)',
+                            }}
+                          >
+                            <div
+                              className="w-full h-5 rounded-md border border-white/15"
+                              style={{ backgroundColor: theme.wallBg }}
+                            />
+                            <div className="font-display font-bold text-[11px] text-white truncate">{theme.name[lang]}</div>
+                            <div
+                              className="text-[10px] font-mono-num font-bold"
+                              style={{
+                                color: active ? '#4ade80' : owned ? '#bae6fd' : canAfford ? '#fde047' : '#94a3b8',
+                              }}
+                            >
+                              {active
+                                ? lang === 'en' ? 'Active' : 'Aktif'
+                                : owned
+                                ? lang === 'en' ? 'Equip' : 'Kullan'
+                                : formatCoins(theme.price)}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {[...DECOR_CATALOG].sort((a, b) => a.price - b.price).map((d) => {
                       const r = RARITIES[d.rarity];
@@ -992,7 +1174,6 @@ export function HudAndDock({
               {activeTab === 'cases' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {[...CASE_CATALOG].sort((a, b) => a.price - b.price).map((caseDef) => {
-                    const stats = getCaseDropStats(caseDef.id);
                     const canAfford = save.balance >= caseDef.price;
                     return (
                       <div
@@ -1018,17 +1199,7 @@ export function HudAndDock({
                           <div className="font-display font-bold text-sm text-white">{caseDef.name}</div>
                           <div className="text-[11px] text-sky-200/70">{caseDef.subtitle}</div>
                           <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold text-emerald-300 border border-emerald-400/35 bg-emerald-950/50">
-                            Min. {formatCoins(getCaseMinReturnValue(caseDef))} (%{Math.round((caseDef.minValueRatio ?? 0.5) * 100)}+)
-                          </div>
-                          <div className="mt-2 space-y-0.5 text-[10px] font-mono-num">
-                            {stats.map((row) => (
-                              <div key={row.rarity} className="flex items-center justify-between">
-                                <span style={{ color: RARITIES[row.rarity].color }}>
-                                  {RARITIES[row.rarity].label}
-                                </span>
-                                <span className="text-sky-100/85">%{row.percent}</span>
-                              </div>
-                            ))}
+                            Min. {formatCoins(getCaseMinReturnValue(caseDef))}
                           </div>
                         </div>
 
@@ -1101,103 +1272,245 @@ export function HudAndDock({
                 )
               )}
 
-              {/* INVENTORY + CARCASSES + FREE RESCUE TAB */}
+              {/* INVENTORY + STORAGE (DEPO) + CARCASSES + FREE RESCUE TAB */}
               {activeTab === 'inventory' && (
                 <div className="space-y-3">
-                  {save.fish.length === 0 && (
-                    <div className="rounded-xl p-4 border border-[#4ade80]/50 bg-[#14532d]/30 text-center">
-                      <div className="font-display font-bold text-base text-white">{t.rescueTitle}</div>
-                      <p className="text-xs text-sky-100/80 mt-1 mb-3">{t.rescueDesc}</p>
-                      <button
-                        type="button"
-                        onClick={onRescueStarterFish}
-                        className="px-5 py-2.5 rounded-xl text-xs font-display font-bold text-[#041824] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
-                      >
-                        {t.rescueBtn}
-                      </button>
-                    </div>
-                  )}
+                  {/* Akvaryum / Depo sub-tabs */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInventoryView('tank')}
+                      className="px-3.5 py-2 rounded-xl text-xs font-display font-bold cursor-pointer inline-flex items-center gap-1.5 border"
+                      style={{
+                        backgroundColor: inventoryView === 'tank' ? '#0ea5e9' : 'rgba(255,255,255,0.08)',
+                        color: inventoryView === 'tank' ? '#041824' : '#e2f4ff',
+                        borderColor: inventoryView === 'tank' ? '#7dd3fc' : 'rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      <Fish className="w-3.5 h-3.5" />
+                      {lang === 'en' ? 'Aquarium' : lang === 'az' ? 'Akvarium' : 'Akvaryum'} ({save.fish.length}/{tankTier.maxFish})
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="storage-subtab-btn"
+                      onClick={() => setInventoryView('storage')}
+                      className="px-3.5 py-2 rounded-xl text-xs font-display font-bold cursor-pointer inline-flex items-center gap-1.5 border"
+                      style={{
+                        backgroundColor: inventoryView === 'storage' ? '#a78bfa' : 'rgba(255,255,255,0.08)',
+                        color: inventoryView === 'storage' ? '#0f0724' : '#e2f4ff',
+                        borderColor: inventoryView === 'storage' ? '#c4b5fd' : 'rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      {lang === 'en' ? 'Storage' : lang === 'az' ? 'Anbar' : 'Depo'} ({storedFishList.length}/{storageTier.capacity})
+                    </button>
+                  </div>
 
-                  {save.carcasses.length > 0 && (
-                    <div className="rounded-xl p-2.5 border border-red-500/40 bg-red-950/35">
-                      <div className="text-xs font-bold text-red-200 mb-2 flex items-center gap-1.5">
-                        <Trash2 className="w-3.5 h-3.5" />
-                        {t.cleanupTitle} ({save.carcasses.length})
+                  {inventoryView === 'storage' ? (
+                    <div className="space-y-3">
+                      <div
+                        className="rounded-xl p-3 border flex flex-wrap items-center justify-between gap-3"
+                        style={{
+                          background: 'linear-gradient(90deg, rgba(50, 26, 78, 0.92) 0%, rgba(24, 18, 48, 0.94) 100%)',
+                          borderColor: '#a78bfa',
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-sm text-white">
+                            {storageTier.name[lang]} · {storedFishList.length}/{storageTier.capacity}
+                          </div>
+                          <div className="text-[11px] text-violet-200/85 mt-0.5">
+                            {lang === 'en'
+                              ? 'Stored fish never starve. When the tank is full, pricier new fish replace the cheapest fish automatically.'
+                              : lang === 'az'
+                              ? 'Anbardakı balıqlar acmır. Akvarium dolanda daha bahalı yeni balıq ən ucuzun yerinə keçir; ucuz olan anbara düşür.'
+                              : 'Depodaki balıklar acıkmaz. Akvaryum dolunca yeni alınan pahalı balık en ucuz balığın yerine geçer; ucuz olan otomatik depoya düşer.'}
+                          </div>
+                        </div>
+                        {nextStorageTier ? (
+                          <button
+                            type="button"
+                            onClick={onUpgradeStorage}
+                            className="px-4 py-2 rounded-xl text-xs font-display font-bold cursor-pointer whitespace-nowrap"
+                            style={{
+                              backgroundColor: save.balance >= nextStorageTier.price ? '#a78bfa' : 'rgba(148,163,184,0.28)',
+                              color: save.balance >= nextStorageTier.price ? '#0f0724' : '#cbd5e1',
+                            }}
+                          >
+                            {lang === 'en' ? 'Expand' : lang === 'az' ? 'Böyüt' : 'Depoyu Büyüt'} ({nextStorageTier.capacity}) · {formatCoins(nextStorageTier.price)}
+                          </button>
+                        ) : (
+                          <span className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#fde047] bg-[#f5b727]/15 border border-[#f5b727]/35">
+                            MAX
+                          </span>
+                        )}
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {save.carcasses.map((c) => {
-                          const sp = getSpeciesById(c.speciesId);
+
+                      {storedFishList.length === 0 ? (
+                        <div className="py-8 text-center text-violet-200/75 text-sm">
+                          {lang === 'en'
+                            ? 'Storage is empty.'
+                            : lang === 'az'
+                            ? 'Anbar boşdur.'
+                            : 'Depoda henüz balık yok.'}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {[...storedFishList]
+                            .sort((a, b) => getFishSellValue(b) - getFishSellValue(a))
+                            .map((fish) => {
+                              const species = getSpeciesById(fish.speciesId);
+                              const r = RARITIES[species.rarity];
+                              const temp = TEMPERAMENT_LABELS[species.temperament];
+                              const sellVal = getFishSellValue(fish);
+                              return (
+                                <div
+                                  key={fish.uid}
+                                  className="rounded-xl p-2.5 border flex flex-col gap-2"
+                                  style={{ backgroundColor: 'rgba(28, 22, 52, 0.9)', borderColor: r.borderTint }}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <FishPreviewIcon species={species} className="w-16 h-11 shrink-0" />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="font-display font-bold text-sm text-white truncate">{species.name}</div>
+                                      <div className="text-[10px] font-mono-num flex items-center gap-1 flex-wrap">
+                                        <span style={{ color: temp.color }}>{temp.label}</span>
+                                        <span className="text-white/30">·</span>
+                                        <span className="text-[#38bdf8]">{fish.growth.toFixed(2)}x</span>
+                                        <span className="text-white/30">·</span>
+                                        <span className="text-[#4ade80]">{formatCoins(sellVal)}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => onMoveFromStorage(fish.uid)}
+                                      className="py-1.5 rounded-lg text-[11px] font-bold text-[#041824] bg-[#38bdf8] hover:bg-[#7dd3fc] cursor-pointer"
+                                    >
+                                      {lang === 'en' ? 'To Tank' : lang === 'az' ? 'Akvariuma Al' : 'Akvaryuma Al'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onSellStoredFish(fish.uid)}
+                                      className="py-1.5 rounded-lg text-[11px] font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                                    >
+                                      {lang === 'en' ? 'Sell' : 'Sat'} ({formatCoins(sellVal)})
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {save.fish.length === 0 && (
+                        <div className="rounded-xl p-4 border border-[#4ade80]/50 bg-[#14532d]/30 text-center">
+                          <div className="font-display font-bold text-base text-white">{t.rescueTitle}</div>
+                          <p className="text-xs text-sky-100/80 mt-1 mb-3">{t.rescueDesc}</p>
+                          <button
+                            type="button"
+                            onClick={onRescueStarterFish}
+                            className="px-5 py-2.5 rounded-xl text-xs font-display font-bold text-[#041824] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                          >
+                            {t.rescueBtn}
+                          </button>
+                        </div>
+                      )}
+
+                      {save.carcasses.length > 0 && (
+                        <div className="rounded-xl p-2.5 border border-red-500/40 bg-red-950/35">
+                          <div className="text-xs font-bold text-red-200 mb-2 flex items-center gap-1.5">
+                            <Trash2 className="w-3.5 h-3.5" />
+                            {t.cleanupTitle} ({save.carcasses.length})
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {save.carcasses.map((c) => {
+                              const sp = getSpeciesById(c.speciesId);
+                              return (
+                                <button
+                                  key={c.uid}
+                                  type="button"
+                                  onClick={() => onDiscardCarcass(c.uid)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-semibold text-red-100 bg-red-900/60 hover:bg-red-700/70 border border-red-400/35 inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  {sp.name} ({c.cause === 'shark' ? t.trashEaten : t.trashStarved}) · {t.discardTrash}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {save.fish.map((fish) => {
+                          const species = getSpeciesById(fish.speciesId);
+                          const r = RARITIES[species.rarity];
+                          const temp = TEMPERAMENT_LABELS[species.temperament];
+                          const sellVal = getFishSellValue(fish);
                           return (
-                            <button
-                              key={c.uid}
-                              type="button"
-                              onClick={() => onDiscardCarcass(c.uid)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-red-100 bg-red-900/60 hover:bg-red-700/70 border border-red-400/35 inline-flex items-center gap-1.5 cursor-pointer"
+                            <div
+                              key={fish.uid}
+                              className="rounded-xl p-2.5 border flex flex-col gap-1.5"
+                              style={{ backgroundColor: 'rgba(11, 36, 54, 0.92)', borderColor: r.borderTint }}
                             >
-                              <Trash2 className="w-3 h-3" />
-                              {sp.name} ({c.cause === 'shark' ? t.trashEaten : t.trashStarved}) · {t.discardTrash}
-                            </button>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <FishPreviewIcon species={species} className="w-16 h-11 shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-display font-bold text-sm text-white truncate">{species.name}</div>
+                                  <div className="text-[10px] font-mono-num flex items-center gap-1 flex-wrap">
+                                    <span style={{ color: temp.color }}>{temp.label}</span>
+                                    <span className="text-white/30">·</span>
+                                    <span className="text-[#38bdf8]">{fish.growth.toFixed(2)}x</span>
+                                    <span className="text-white/30">·</span>
+                                    <span className="text-[#4ade80]">{formatCoins(sellVal)}</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-1.5 rounded-full bg-white/12 overflow-hidden">
+                                  <div
+                                    className="h-full"
+                                    style={{
+                                      width: `${Math.max(2, Math.min(100, fish.hunger))}%`,
+                                      backgroundColor: getHungerColor(fish.hunger),
+                                    }}
+                                  />
+                                </div>
+                                <span
+                                  className="text-[10px] font-mono-num font-semibold w-9 text-right"
+                                  style={{ color: getHungerColor(fish.hunger) }}
+                                >
+                                  %{Math.round(fish.hunger)}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onMoveToStorage(fish.uid)}
+                                  className="py-1.5 rounded-lg text-[11px] font-bold text-violet-100 bg-violet-600/45 hover:bg-violet-500/60 border border-violet-400/40 cursor-pointer"
+                                >
+                                  {lang === 'en' ? 'Store' : lang === 'az' ? 'Anbara' : 'Depoya Al'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onSellFish(fish.uid)}
+                                  className="py-1.5 rounded-lg text-[11px] font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                                >
+                                  {lang === 'en' ? 'Sell' : 'Sat'} ({formatCoins(sellVal)})
+                                </button>
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
-                    </div>
+                    </>
                   )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {save.fish.map((fish) => {
-                      const species = getSpeciesById(fish.speciesId);
-                      const r = RARITIES[species.rarity];
-                      const t = TEMPERAMENT_LABELS[species.temperament];
-                      const sellVal = getFishSellValue(fish);
-                      return (
-                        <div
-                          key={fish.uid}
-                          className="rounded-xl p-2.5 border flex flex-col gap-1.5"
-                          style={{ backgroundColor: 'rgba(11, 36, 54, 0.92)', borderColor: r.borderTint }}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <FishPreviewIcon species={species} className="w-16 h-11 shrink-0" />
-                            <div className="min-w-0 flex-1">
-                              <div className="font-display font-bold text-sm text-white truncate">{species.name}</div>
-                              <div className="text-[10px] font-mono-num flex items-center gap-1 flex-wrap">
-                                <span style={{ color: t.color }}>{t.label}</span>
-                                <span className="text-white/30">·</span>
-                                <span className="text-[#38bdf8]">{fish.growth.toFixed(2)}x</span>
-                                <span className="text-white/30">·</span>
-                                <span className="text-[#4ade80]">{formatCoins(sellVal)}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1.5 rounded-full bg-white/12 overflow-hidden">
-                              <div
-                                className="h-full"
-                                style={{
-                                  width: `${Math.max(2, Math.min(100, fish.hunger))}%`,
-                                  backgroundColor: getHungerColor(fish.hunger),
-                                }}
-                              />
-                            </div>
-                            <span
-                              className="text-[10px] font-mono-num font-semibold w-9 text-right"
-                              style={{ color: getHungerColor(fish.hunger) }}
-                            >
-                              %{Math.round(fish.hunger)}
-                            </span>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => onSellFish(fish.uid)}
-                            className="w-full py-1.5 rounded-lg text-xs font-bold text-[#052113] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
-                          >
-                            {lang === 'en' ? 'Sell' : 'Sat'} ({formatCoins(sellVal)})
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
                 </div>
               )}
 
@@ -1245,6 +1558,9 @@ export function HudAndDock({
                     <span className="px-2.5 py-1 rounded-lg bg-white/8 border border-white/12 text-sky-100">
                       Balık: <strong>{save.fish.length}/{tankTier.maxFish}</strong>
                     </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-violet-500/18 border border-violet-400/40 text-violet-200">
+                      Depo: <strong>{storedFishList.length}/{storageTier.capacity} ({formatCoins(totalStoredFishValue)})</strong>
+                    </span>
                     <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200">
                       Nadir / Özel ★: <strong>{rarePlusCount}</strong>
                     </span>
@@ -1254,7 +1570,7 @@ export function HudAndDock({
                     <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-cyan-200">
                       Yumurta: <strong>{save.eggs.length} ({formatCoins(totalEggValue)})</strong>
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-violet-500/15 border border-violet-400/35 text-violet-200">
+                    <span className="px-2.5 py-1 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/35 text-fuchsia-200">
                       Eşya: <strong>{ownedDecors.length}</strong>
                     </span>
                   </div>

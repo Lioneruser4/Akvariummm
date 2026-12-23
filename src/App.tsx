@@ -8,22 +8,33 @@ import { RewardsModal } from './components/RewardsModal';
 import { TitleScreen } from './components/TitleScreen';
 import { Aquarium3DController, AquariumLightMode, createAquarium3D } from './game/aquarium3d';
 import { soundEngine } from './game/audio';
-import { formatCoins, getCaseById, getDecorById, getFoodById, getSpeciesById, getTankTier } from './game/catalog';
+import {
+  formatCoins,
+  getCaseById,
+  getDecorById,
+  getFoodById,
+  getSpeciesById,
+  getStorageTier,
+  getTankThemeById,
+  getTankTier,
+} from './game/catalog';
 import { LangCode, detectLanguage, getText } from './game/i18n';
 import {
+  addCaseFishWithAutoStorage,
   applyFishFightDamage,
   applyRealTimeElapsed,
   applySharkAttack,
   buyDecor,
   buyFish,
   buyFoodPack,
+  buyOrEquipTheme,
+  buyUpgrade,
   claimDailyMission,
   claimDailyReward,
   claimFreeStarterPack,
   claimPassiveIncome,
   consumeFoodUnit,
   createCaseOpening,
-  createFishInstance,
   createInitialSaveState,
   discardCarcass,
   feedFishWithFood,
@@ -32,14 +43,18 @@ import {
   getPendingPassiveIncome,
   getTreasurePearlValue,
   hatchEgg,
+  moveFishFromStorageToTank,
+  moveFishToStorage,
   sanitizeSaveData,
   sellAllEggs,
   sellDecor,
   sellEgg,
   sellFish,
+  sellStoredFish,
   spinMoneyWheel,
   toggleDecor,
   trackMissionProgress,
+  upgradeStorage,
   upgradeTank,
 } from './game/rules';
 import {
@@ -57,7 +72,7 @@ import {
   initTelegramViewport,
   requestLandscapeLock,
 } from './game/telegram';
-import { CaseOpeningResult, DockTab, GameSaveData, GameScreenState, PlayerProfile } from './game/types';
+import { CaseOpeningResult, DockTab, GameSaveData, GameScreenState, PlayerProfile, UpgradeTrackId } from './game/types';
 
 export default function App() {
   const initialProfile = useMemo<PlayerProfile | null>(() => {
@@ -479,6 +494,11 @@ export default function App() {
     sceneRef.current?.setTankBounds(tier.worldHalfWidth, tier.maxY);
   }, [save.tankLevel]);
 
+  useEffect(() => {
+    const theme = getTankThemeById(save.activeThemeId);
+    sceneRef.current?.setThemeColors(theme.sceneBg, theme.wallBg);
+  }, [save.activeThemeId]);
+
   // Pause 3D WebGL loop while Case/Wheel/Rewards fullscreen modals are open so phones stay silky smooth!
   useEffect(() => {
     sceneRef.current?.setSuspended(Boolean(activeCase || wheelOpen || rewardsOpen));
@@ -592,7 +612,15 @@ export default function App() {
     }
     setSave(res.state);
     soundEngine.playBubble(1.3);
-    showToast(`${getSpeciesById(speciesId).name} akvaryuma eklendi!`);
+    const spName = getSpeciesById(speciesId).name;
+    if (res.placement === 'swapped' && res.swappedOut) {
+      const oldName = getSpeciesById(res.swappedOut.speciesId).name;
+      showToast(`${spName} akvaryuma eklendi! ${oldName} depoya taşındı.`);
+    } else if (res.placement === 'storage') {
+      showToast(`Akvaryum dolu: ${spName} otomatik depoya düştü!`);
+    } else {
+      showToast(`${spName} akvaryuma eklendi!`);
+    }
   };
 
   const handleSellFish = (fishUid: string) => {
@@ -679,19 +707,21 @@ export default function App() {
 
   const handleAddCaseFishWinner = (speciesId: string) => {
     const sp = getSpeciesById(speciesId);
-    const maxFish = getTankTier(saveRef.current.tankLevel).maxFish;
-    if (saveRef.current.fish.length >= maxFish) {
-      showToast(`Akvaryum dolu (${maxFish}).`);
+    const res = addCaseFishWithAutoStorage(saveRef.current, speciesId);
+    if (!res.ok) {
+      showToast(res.error);
       return;
     }
-    const newFish = createFishInstance(speciesId, 'case');
-    setSave((prev) => ({
-      ...prev,
-      fish: [...prev.fish, newFish],
-      bestDropValue: Math.max(prev.bestDropValue, sp.sellPrice),
-    }));
+    setSave(res.state);
     soundEngine.playHatch();
-    showToast(`Kasadan çıkan ${sp.name} akvaryuma eklendi!`);
+    if (res.placement === 'swapped' && res.swappedOut) {
+      const oldName = getSpeciesById(res.swappedOut.speciesId).name;
+      showToast(`${sp.name} akvaryuma yerleşti! ${oldName} depoya taşındı.`);
+    } else if (res.placement === 'storage') {
+      showToast(`Akvaryum dolu: ${sp.name} otomatik depoya eklendi!`);
+    } else {
+      showToast(`Kasadan çıkan ${sp.name} akvaryuma eklendi!`);
+    }
   };
 
   const handleQuickSellCaseFishWinner = (speciesId: string) => {
@@ -730,7 +760,15 @@ export default function App() {
     }
     setSave(res.state);
     soundEngine.playHatch();
-    showToast(`${getSpeciesById(res.fish.speciesId).name} yumurtadan çıktı!`);
+    const spName = getSpeciesById(res.fish.speciesId).name;
+    if (res.placement === 'swapped' && res.swappedOut) {
+      const oldName = getSpeciesById(res.swappedOut.speciesId).name;
+      showToast(`${spName} yumurtadan çıktı! ${oldName} depoya taşındı.`);
+    } else if (res.placement === 'storage') {
+      showToast(`Akvaryum dolu: ${spName} depoya gönderildi!`);
+    } else {
+      showToast(`${spName} yumurtadan çıktı!`);
+    }
   };
 
   const handleSetLang = useCallback((nextLang: LangCode) => {
@@ -759,6 +797,98 @@ export default function App() {
     soundEngine.playCaseReveal('rare');
     showToast(`${getTankTier(res.newLevel).name[lang]} · ${res.maxFish} ${t.fish}!`);
   }, [lang, showToast, t.fish]);
+
+  const handleUpgradeStorage = useCallback(() => {
+    const res = upgradeStorage(saveRef.current);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    setSave(res.state);
+    soundEngine.playCaseReveal('rare');
+    showToast(`${getStorageTier(res.newLevel).name[lang]} · ${res.capacity} slot!`);
+  }, [lang, showToast]);
+
+  const handleMoveToStorage = useCallback(
+    (fishUid: string) => {
+      const res = moveFishToStorage(saveRef.current, fishUid);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      setSave(res.state);
+      if (selectedFishUid === fishUid) setSelectedFishUid(null);
+      soundEngine.playBubble(0.95);
+      showToast(`${res.species.name} depoya taşındı.`);
+    },
+    [selectedFishUid, showToast]
+  );
+
+  const handleMoveFromStorage = useCallback(
+    (fishUid: string) => {
+      const res = moveFishFromStorageToTank(saveRef.current, fishUid);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      setSave(res.state);
+      soundEngine.playBubble(1.2);
+      if (res.swappedOut) {
+        showToast(`${res.species.name} akvaryuma alındı! ${getSpeciesById(res.swappedOut.speciesId).name} depoya düştü.`);
+      } else {
+        showToast(`${res.species.name} akvaryuma alındı!`);
+      }
+    },
+    [showToast]
+  );
+
+  const handleSellStoredFish = useCallback(
+    (fishUid: string) => {
+      const res = sellStoredFish(saveRef.current, fishUid);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      setSave(res.state);
+      soundEngine.playCoin();
+      showToast(`${res.species.name} satıldı: +${formatCoins(res.earned)}`);
+    },
+    [showToast]
+  );
+
+  const handleBuyUpgrade = useCallback(
+    (id: UpgradeTrackId) => {
+      const res = buyUpgrade(saveRef.current, id);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      setSave(res.state);
+      soundEngine.playCaseReveal('epic');
+      showToast(`Yükseltme Lv.${res.newLevel} aktif!`);
+    },
+    [showToast]
+  );
+
+  const handleSelectTheme = useCallback(
+    (themeId: string) => {
+      const res = buyOrEquipTheme(saveRef.current, themeId);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      setSave(res.state);
+      const theme = getTankThemeById(themeId);
+      if (res.purchased) {
+        soundEngine.playCoin();
+        showToast(`${theme.name[lang]} satın alındı ve uygulandı!`);
+      } else {
+        soundEngine.playTap();
+        showToast(`${theme.name[lang]} uygulandı!`);
+      }
+    },
+    [lang, showToast]
+  );
 
   const handleWheelRevealWin = useCallback((ticket: WheelSpinTicket) => {
     setSave((prev) => {
@@ -922,6 +1052,12 @@ export default function App() {
           onOpenWheel={() => setWheelOpen(true)}
           onRescueStarterFish={handleRescueStarterFish}
           onUpgradeTank={handleUpgradeTank}
+          onUpgradeStorage={handleUpgradeStorage}
+          onBuyUpgrade={handleBuyUpgrade}
+          onSelectTheme={handleSelectTheme}
+          onMoveToStorage={handleMoveToStorage}
+          onMoveFromStorage={handleMoveFromStorage}
+          onSellStoredFish={handleSellStoredFish}
           onToggleDockHidden={() => setDockHidden((p) => !p)}
           onToggleMute={() => setSave((p) => ({ ...p, muted: !p.muted }))}
           onPause={() => setScreenState('paused')}

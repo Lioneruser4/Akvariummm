@@ -3,6 +3,7 @@ import { Check, FastForward, Plus, Sparkles, X } from 'lucide-react';
 import { soundEngine } from '../game/audio';
 import { formatCoins, getCaseById, getFoodById, getSpeciesById, RARITIES } from '../game/catalog';
 import { LangCode, getText } from '../game/i18n';
+import { getFoodCaseDropValue } from '../game/rules';
 import { CaseOpeningResult } from '../game/types';
 import { CaseSvg, CoinSvg, FishPreviewIcon } from './FishPreviewIcon';
 
@@ -210,11 +211,6 @@ export function CaseOpeningModal({
                 {phase === 'spinning'
                   ? t.wheelSpinning
                   : `${winnerRarity.csLabel} · ${winnerRarity.label}`}
-                {' · '}
-                <span className="text-amber-300 font-semibold">
-                  Sarı %{caseDef.odds.gold}
-                  {caseDef.ultraDropChance ? ` · Kral %${Math.round(caseDef.ultraDropChance * 100)}` : ''}
-                </span>
               </p>
             </div>
           </div>
@@ -375,7 +371,7 @@ export function CaseOpeningModal({
                 <div className="mt-3 text-sm text-sky-100/85 font-mono-num">
                   +{winnerFood!.hungerRestore} tokluk · +{Math.round(winnerFood!.growthGain * 100)}% büyüme
                   <div className="mt-1.5 text-xs font-bold text-emerald-300">
-                    Değer: {formatCoins(winnerFood!.packPrice)} (%{Math.round((winnerFood!.packPrice / caseDef.price) * 100)})
+                    Değer: {formatCoins(getFoodCaseDropValue(winnerFood!, opening.winnerQty))}
                   </div>
                 </div>
               ) : (
@@ -397,8 +393,8 @@ export function CaseOpeningModal({
                     }}
                   >
                     {winnerSpecies!.sellPrice >= caseDef.price
-                      ? `+${formatCoins(winnerSpecies!.sellPrice - caseDef.price)} Kâr! (%${Math.round((winnerSpecies!.sellPrice / caseDef.price) * 100)})`
-                      : `Geri Dönüş: %${Math.round((winnerSpecies!.sellPrice / caseDef.price) * 100)}`}
+                      ? `+${formatCoins(winnerSpecies!.sellPrice - caseDef.price)} Kâr!`
+                      : `Değer: ${formatCoins(winnerSpecies!.sellPrice)}`}
                   </div>
                 </div>
               )}

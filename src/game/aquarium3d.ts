@@ -44,6 +44,7 @@ export interface Aquarium3DController {
   setDecorEditMode: (enabled: boolean, selectedDecorId?: string | null) => void;
   setFeedMode: (enabled: boolean) => void;
   setLightMode: (mode: AquariumLightMode) => void;
+  setThemeColors: (sceneBg: string, wallBg: string) => void;
   setScreenState: (state: GameScreenState) => void;
   setSelectedFish: (fishUid: string | null) => void;
   setTankBounds: (halfWidth: number, maxY: number) => void;
@@ -907,11 +908,15 @@ export function createAquarium3D(
   scene.add(tankLedCenter, tankLedLeft, tankLedRight);
 
   let currentLightMode: AquariumLightMode = 'day';
+  let customTheme: { sceneBg: string; wallBg: string } | null = null;
+  const darkBaseColor = new THREE.Color('#02060d');
   const applyLightMode = (mode: AquariumLightMode) => {
     currentLightMode = mode;
     if (mode === 'day') {
-      scene.background = new THREE.Color('#072236');
-      backWallMat.color.set('#0e5885');
+      const sBg = customTheme ? customTheme.sceneBg : '#072236';
+      const wBg = customTheme ? customTheme.wallBg : '#0e5885';
+      scene.background = new THREE.Color(sBg);
+      backWallMat.color.set(wBg);
       hemiLight.color.set('#f0f9ff');
       hemiLight.groundColor.set('#1e3a52');
       hemiLight.intensity = 1.4;
@@ -931,8 +936,14 @@ export function createAquarium3D(
       hoodAccentLedMat.color.set('#fef08a');
       renderer.toneMappingExposure = 1.05;
     } else if (mode === 'reef') {
-      scene.background = new THREE.Color('#05142b');
-      backWallMat.color.set('#0b2f5c');
+      const sCol = new THREE.Color(customTheme ? customTheme.sceneBg : '#05142b');
+      const wCol = new THREE.Color(customTheme ? customTheme.wallBg : '#0b2f5c');
+      if (customTheme) {
+        sCol.lerp(darkBaseColor, 0.25);
+        wCol.lerp(darkBaseColor, 0.28);
+      }
+      scene.background = sCol;
+      backWallMat.color.copy(wCol);
       hemiLight.color.set('#bfdbfe');
       hemiLight.groundColor.set('#172554');
       hemiLight.intensity = 1.25;
@@ -953,8 +964,14 @@ export function createAquarium3D(
       renderer.toneMappingExposure = 1.06;
     } else {
       // Night moonlight showcase — calm solid deep navy backdrop so glowing fish & lit decor stand out!
-      scene.background = new THREE.Color('#030a16');
-      backWallMat.color.set('#07162b');
+      const sCol = new THREE.Color(customTheme ? customTheme.sceneBg : '#030a16');
+      const wCol = new THREE.Color(customTheme ? customTheme.wallBg : '#07162b');
+      if (customTheme) {
+        sCol.lerp(darkBaseColor, 0.58);
+        wCol.lerp(darkBaseColor, 0.55);
+      }
+      scene.background = sCol;
+      backWallMat.color.copy(wCol);
       hemiLight.color.set('#93c5fd');
       hemiLight.groundColor.set('#0f172a');
       hemiLight.intensity = 0.95;
@@ -2789,6 +2806,10 @@ export function createAquarium3D(
     setLightMode(mode) {
       applyLightMode(mode);
     },
+    setThemeColors(sceneBg: string, wallBg: string) {
+      customTheme = { sceneBg, wallBg };
+      applyLightMode(currentLightMode);
+    },
     setScreenState(state) {
       screenState = state;
     },
@@ -2817,7 +2838,7 @@ export function createAquarium3D(
       tankLedRight.position.set(halfWidth * 0.68, maxY - 1.5, 0.2);
       syncDecorations(lastActiveDecorIds, lastDecorTransforms);
       defaultZ = computeFitDistance(width, height);
-      controls.maxDistance = Math.max(defaultZ * 2.8, 340);
+      controls.maxDistance = Math.max(defaultZ * 3.0, 480);
       if (camera.position.z > controls.maxDistance) {
         camera.position.z = defaultZ;
       }

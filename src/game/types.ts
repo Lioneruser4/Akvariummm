@@ -249,11 +249,19 @@ export interface TankUpgradeTier {
   maxY: number;
 }
 
+export interface StorageUpgradeTier {
+  level: number;
+  name: Record<'tr' | 'az' | 'en', string>;
+  price: number;
+  capacity: number;
+}
+
 export interface GameSaveData {
   version: number;
   profile: PlayerProfile | null;
   language: 'tr' | 'az' | 'en' | null;
   tankLevel: number;
+  storageLevel?: number;
   balance: number;
   dayCount: number;
   totalElapsedMs: number;
@@ -264,6 +272,7 @@ export interface GameSaveData {
   activeDecorIds: string[];
   decorTransforms?: Record<string, DecorTransform>;
   fish: OwnedFish[];
+  storedFish?: OwnedFish[];
   eggs: TankEgg[];
   carcasses: TankCarcass[];
   totalEggsSold: number;
@@ -288,6 +297,36 @@ export interface GameSaveData {
   missionClaimed?: string[];
   totalPearlsCollected?: number;
   totalWheelSpins?: number;
+  ownedThemeIds?: string[];
+  activeThemeId?: string;
+  upgrades?: Partial<Record<UpgradeTrackId, number>>;
+}
+
+export type UpgradeTrackId =
+  | 'filter'
+  | 'eggBoost'
+  | 'pearlBoost'
+  | 'growthBoost'
+  | 'autoFeed';
+
+export interface UpgradeTrackDef {
+  id: UpgradeTrackId;
+  name: Record<'tr' | 'az' | 'en', string>;
+  desc: Record<'tr' | 'az' | 'en', string>;
+  color: string;
+  maxLevel: number;
+  levelPrices: number[];
+  effectLabel: (level: number, lang: 'tr' | 'az' | 'en') => string;
+}
+
+export interface TankThemeDef {
+  id: string;
+  name: Record<'tr' | 'az' | 'en', string>;
+  price: number;
+  sceneBg: string;
+  wallBg: string;
+  swatch: string;
+  accent: string;
 }
 
 export type FishPersonality = 'shy' | 'playful' | 'social' | 'lazy' | 'guardian' | 'hunter';

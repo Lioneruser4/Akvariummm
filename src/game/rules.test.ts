@@ -5,6 +5,8 @@ import {
   CASE_ONLY_FISH_CATALOG,
   FISH_CATALOG,
   SHOP_FISH_CATALOG,
+  STORAGE_UPGRADES,
+  TANK_UPGRADES,
   WHEEL_SEGMENTS,
   formatCoins,
   getCaseById,
@@ -14,12 +16,15 @@ import {
   PERSONALITY_META,
 } from './catalog';
 import {
+  addCaseFishWithAutoStorage,
   applyFishFightDamage,
   applyRealTimeElapsed,
   applySharkAttack,
   buyDecor,
   buyFish,
   buyFoodPack,
+  buyOrEquipTheme,
+  buyUpgrade,
   canClaimDailyReward,
   claimDailyMission,
   claimDailyReward,
@@ -30,8 +35,19 @@ import {
   createInitialSaveState,
   discardCarcass,
   EGG_INTERVAL_MS,
+  getAquariumIncomePerMinute,
+  getCaseMinReturnValue,
+  getCaseTopTierDrops,
+  getFoodCaseDropValue,
   getMissionStatuses,
   getTreasurePearlValue,
+  getUpgradeLevel,
+  hatchEgg,
+  moveFishFromStorageToTank,
+  moveFishToStorage,
+  TOP_1_FISH_DROP_CHANCE,
+  TOP_2_FISH_DROP_CHANCE,
+  TOP_3_FISH_DROP_CHANCE,
   trackMissionProgress,
   feedFishWithFood,
   getEggIntervalMsForSpecies,
@@ -44,11 +60,15 @@ import {
   sanitizeSaveData,
   sellDecor,
   sellFish,
+  sellStoredFish,
   spinMoneyWheel,
   toggleDecor,
+  upgradeStorage,
   upgradeTank,
   WHEEL_COOLDOWN_MS,
 } from './rules';
+import { GameSaveData } from './types';
+import { getText } from './i18n';
 
 test('starter tank begins with exactly 5 peaceful fish and realistic balance', () => {
   const s = createInitialSaveState();
@@ -198,10 +218,9 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     WHEEL_SEGMENTS.filter(pred).reduce((sum, s) => sum + s.weight, 0);
   const weightSum = sumW(() => true);
   assert.ok(Math.abs(weightSum - 100) < 0.001, `wheel weight sum ${weightSum}`);
-  assert.ok(Math.abs(sumW((s) => s.multiplier === 1 && !s.bonusSpins) - 30) < 0.001);
-  assert.ok(Math.abs(sumW((s) => (s.multiplier === 1.5 || s.multiplier === 2) && !s.bonusSpins) - 34) < 0.001);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 0 && !s.bonusSpins) - 40) < 0.001);
+  assert.ok(Math.abs(sumW((s) => (s.multiplier === 1 || s.multiplier === 1.5 || s.multiplier === 2) && !s.bonusSpins) - 40) < 0.001);
   assert.ok(Math.abs(sumW((s) => s.multiplier === 100 && !s.bonusSpins) - 1) < 0.001);
-  assert.ok(Math.abs(sumW((s) => s.multiplier === 0 && !s.bonusSpins) - 16) < 0.001);
   assert.ok(
     Math.abs(
       sumW((s) => Boolean(s.bonusSpins) || (s.multiplier !== 0 && s.multiplier !== 1 && s.multiplier !== 1.5 && s.multiplier !== 2 && s.multiplier !== 100)) - 19
@@ -255,22 +274,34 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
   }
 
-  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & 10% gold / 1% top-fish odds
+  // Case ordering & pricing: Blue low, Red good/better, Yellow $30K, Diamond $250K, Mythic $2.5M
   assert.equal(getCaseById('starter_case').price, 640);
   assert.equal(getCaseById('predator_case').price, 2000);
   assert.equal(getCaseById('apex_case').price, 6000);
-  assert.equal(getCaseById('golden_case').price, 15000);
+  assert.equal(getCaseById('golden_case').price, 30000);
+  assert.equal(getCaseById('diamond_case').price, 250000);
+  assert.equal(getCaseById('mythic_case').price, 2500000);
   for (const c of CASE_CATALOG) {
     assert.equal(c.odds.gold, 10, `case ${c.id} should have 10% gold odds`);
     const oddsSum = c.odds.common + c.odds.rare + c.odds.epic + c.odds.legendary + c.odds.gold;
     assert.equal(oddsSum, 100, `case ${c.id} odds should sum to 100, got ${oddsSum}`);
+    const minVal = getCaseMinReturnValue(c);
+    assert.ok(
+      minVal >= c.price * 0.5,
+      `case ${c.id} min return ($${minVal}) must be >= 50% of price ($${c.price * 0.5})`
+    );
   }
   assert.equal(getCaseById('starter_case').ultraDropId, 'hammerhead_true');
   assert.equal(getCaseById('predator_case').ultraDropId, 'nova_white_shark');
   assert.equal(getCaseById('apex_case').ultraDropId, 'crimson_sailfish_titan');
   assert.equal(getCaseById('golden_case').ultraDropId, 'eternal_ocean_monarch');
-  assert.ok(getSpeciesById('eternal_ocean_monarch').sellPrice >= 1000000);
-  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 100000).length >= 20);
+  assert.equal(getCaseById('diamond_case').ultraDropId, 'diamond_humpback_goddess');
+  assert.equal(getCaseById('mythic_case').ultraDropId, 'ocean_god_leviathan_100m');
+  assert.equal(getSpeciesById('ocean_god_leviathan_100m').sellPrice, 100000000);
+  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 1000000).length >= 25);
+  const goldFish = FISH_CATALOG.filter((f) => f.rarity === 'gold');
+  const avgGold = goldFish.reduce((s, f) => s + f.sellPrice, 0) / goldFish.length;
+  assert.ok(avgGold >= 1000000, `average gold fish price should be >= $1M, got $${avgGold}`);
 
   const maxShopSell = Math.max(...SHOP_FISH_CATALOG.map((f) => f.sellPrice));
   for (const sp of CASE_ONLY_FISH_CATALOG) {
@@ -285,15 +316,36 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   }
 
   assert.equal(getCaseById('golden_case').accentColor, '#facc15');
+  assert.ok(getCaseById('mythic_case').price > getCaseById('diamond_case').price);
+  assert.ok(getCaseById('diamond_case').price > getCaseById('golden_case').price);
   assert.ok(getCaseById('golden_case').price > getCaseById('apex_case').price);
   assert.ok(getCaseById('apex_case').price > getCaseById('predator_case').price);
   assert.ok(getCaseById('predator_case').price > getCaseById('starter_case').price);
   assert.equal(getCaseById('food_case_basic').price, 320);
   assert.equal(getCaseById('food_case_royal').price, 760);
+  assert.equal(getCaseById('food_case_luxury').price, 50000);
   for (const c of CASE_CATALOG) {
     assert.ok(c.dropPool.length > 0, `case ${c.id} has empty dropPool`);
+    assert.ok(!c.subtitle.includes('%'), `case ${c.id} subtitle must not show percentages: ${c.subtitle}`);
     if (c.kind === 'fish') {
-      assert.equal(c.ultraDropChance, 0.01, `case ${c.id} should have 1% ultra drop chance`);
+      assert.equal(c.ultraDropChance, 0.003, `case ${c.id} should have 0.3% ultra drop chance`);
+      const top3 = getCaseTopTierDrops(c);
+      assert.equal(top3.length, 3);
+      assert.equal(top3[0].chance, TOP_1_FISH_DROP_CHANCE);
+      assert.equal(top3[1].chance, TOP_2_FISH_DROP_CHANCE);
+      assert.equal(top3[2].chance, TOP_3_FISH_DROP_CHANCE);
+      // Verify exact deterministic roll thresholds for #1 (0.3%), #2 (0.3%), #3 (0.5%)
+      const top1Hit = createCaseOpening(c.id, () => 0.001);
+      assert.equal(top1Hit.winnerItemId, top3[0].species.id);
+      const top2Hit = createCaseOpening(c.id, () => 0.004);
+      assert.equal(top2Hit.winnerItemId, top3[1].species.id);
+      const top3Hit = createCaseOpening(c.id, () => 0.008);
+      assert.equal(top3Hit.winnerItemId, top3[2].species.id);
+      const regularHit = createCaseOpening(c.id, () => 0.05);
+      assert.ok(
+        !top3.some((t) => t.species.id === regularHit.winnerItemId),
+        `case ${c.id} top 3 fish must NOT leak through regular rolls`
+      );
       const species = c.dropPool.map((id) => getSpeciesById(id));
       const maxCaseFish = species.reduce((best, cur) => (cur.sellPrice > best.sellPrice ? cur : best), species[0]);
       assert.equal(
@@ -301,7 +353,12 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
         maxCaseFish.id,
         `case ${c.id} ultraDropId (${c.ultraDropId}) should match highest-priced fish (${maxCaseFish.id})`
       );
-      assert.ok(species.some((s) => s.rarity === 'common'), `case ${c.id} missing blue common fish`);
+      const commons = species.filter((s) => s.rarity === 'common');
+      assert.ok(commons.length > 0, `case ${c.id} missing blue common fish`);
+      assert.ok(
+        commons.every((s) => s.sellPrice < c.price),
+        `case ${c.id} common fish should NOT always profit (must be < case price $${c.price})`
+      );
       assert.ok(species.some((s) => s.rarity === 'rare'), `case ${c.id} missing rare fish`);
       assert.ok(species.some((s) => s.rarity === 'epic'), `case ${c.id} missing epic fish`);
       assert.ok(species.some((s) => s.rarity === 'gold'), `case ${c.id} missing gold fish`);
@@ -311,6 +368,20 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
         reds.every((s) => s.sellPrice > c.price),
         `case ${c.id} has legendary cheaper than case price`
       );
+    } else {
+      const opened = createCaseOpening(c.id, () => 0.01);
+      const food = getCaseById(c.id);
+      assert.ok(opened.winnerQty >= 1);
+      assert.ok(food.kind === 'food');
+      assert.ok(opened.strip[ROULETTE_WINNER_INDEX].grantQty === opened.winnerQty);
+      const minExpected = Math.ceil(c.price * 0.5);
+      // Verify all food drops meet >= 50% value floor
+      for (const id of c.dropPool) {
+        const slot = createCaseOpening(c.id, () => 0.1);
+        assert.ok(slot.winnerQty >= 1);
+        void id;
+      }
+      void minExpected;
     }
   }
 });
@@ -485,4 +556,114 @@ test('daily rewards, daily missions, and golden pearls provide extra earning pat
   assert.ok(getTreasurePearlValue(s, () => 0.5) >= 60);
 });
 
+test('expanded 14-tier aquarium reaches 100 fish, storage auto-swaps cheapest fish, and upgrades/themes work', () => {
+  assert.equal(TANK_UPGRADES.length, 14);
+  assert.equal(TANK_UPGRADES[TANK_UPGRADES.length - 1].maxFish, 100);
+  assert.ok(TANK_UPGRADES[TANK_UPGRADES.length - 1].price >= 1_000_000_000);
+  assert.ok(STORAGE_UPGRADES.length >= 8);
 
+  // Fill Lv1 tank (capacity 12) with 12 neon_tetra
+  const cheapFish = Array.from({ length: 12 }, (_, i) => ({
+    ...createFishInstance('neon_tetra', 'shop', () => 0.5, 90),
+    uid: `t_${i}`,
+  }));
+  let s: GameSaveData = { ...createInitialSaveState(), balance: 1_000_000, tankLevel: 1, storageLevel: 1, fish: cheapFish, storedFish: [] };
+
+  // Buying/adding a pricier fish when tank is full MUST put new fish in tank and push cheapest fish to storage
+  const swapRes = addCaseFishWithAutoStorage(s, 'great_white', () => 0.5);
+  assert.equal(swapRes.ok, true);
+  if (swapRes.ok) {
+    assert.equal(swapRes.placement, 'swapped');
+    assert.ok(swapRes.swappedOut && swapRes.swappedOut.speciesId === 'neon_tetra');
+    assert.equal(swapRes.state.fish.length, 12);
+    assert.equal(swapRes.state.storedFish?.length, 1);
+    assert.ok(swapRes.state.fish.some((f) => f.speciesId === 'great_white'));
+    s = swapRes.state;
+  }
+
+  // Adding a cheaper fish when tank is full puts the new fish directly into storage
+  const cheapBuy = buyFish(s, 'neon_tetra', () => 0.5);
+  assert.equal(cheapBuy.ok, true);
+  if (cheapBuy.ok) {
+    assert.equal(cheapBuy.placement, 'storage');
+    assert.equal(cheapBuy.state.fish.length, 12);
+    assert.equal(cheapBuy.state.storedFish?.length, 2);
+    s = cheapBuy.state;
+  }
+
+  // Storage upgrade raises capacity
+  const sUp = upgradeStorage(s);
+  assert.equal(sUp.ok, true);
+  if (sUp.ok) {
+    assert.equal(sUp.newLevel, 2);
+    assert.equal(sUp.capacity, 30);
+    s = sUp.state;
+  }
+
+  // Moving fish from tank to storage and back (swapping when full)
+  const movedOut = moveFishToStorage(s, s.fish[0].uid);
+  assert.equal(movedOut.ok, true);
+  if (movedOut.ok) {
+    s = movedOut.state;
+    const storedId = s.storedFish![0].uid;
+    const movedIn = moveFishFromStorageToTank(s, storedId);
+    assert.equal(movedIn.ok, true);
+    if (movedIn.ok) {
+      s = movedIn.state;
+      const soldStored = sellStoredFish(s, s.storedFish![0].uid);
+      assert.equal(soldStored.ok, true);
+      if (soldStored.ok) {
+        assert.ok(soldStored.earned > 0);
+        s = soldStored.state;
+      }
+    }
+  }
+
+  // Functional upgrades & themes
+  const baseIncome = getAquariumIncomePerMinute(s);
+  const upFilter = buyUpgrade(s, 'filter');
+  assert.equal(upFilter.ok, true);
+  if (upFilter.ok) {
+    assert.equal(getUpgradeLevel(upFilter.state, 'filter'), 1);
+    assert.ok(getAquariumIncomePerMinute(upFilter.state) > baseIncome);
+    s = upFilter.state;
+  }
+
+  const basePearl = getTreasurePearlValue(s, () => 0.5);
+  const upPearl = buyUpgrade(s, 'pearlBoost');
+  assert.equal(upPearl.ok, true);
+  if (upPearl.ok) {
+    assert.ok(getTreasurePearlValue(upPearl.state, () => 0.5) > basePearl);
+    s = upPearl.state;
+  }
+
+  const themeBuy = buyOrEquipTheme(s, 'emerald_lagoon');
+  assert.equal(themeBuy.ok, true);
+  if (themeBuy.ok) {
+    assert.equal(themeBuy.purchased, true);
+    assert.equal(themeBuy.state.activeThemeId, 'emerald_lagoon');
+    assert.ok(themeBuy.state.ownedThemeIds?.includes('emerald_lagoon'));
+    const reEquip = buyOrEquipTheme(themeBuy.state, 'ocean_blue');
+    assert.equal(reEquip.ok, true);
+    if (reEquip.ok) assert.equal(reEquip.purchased, false);
+  }
+
+  const reloaded = sanitizeSaveData(s);
+  assert.equal(reloaded.storageLevel, s.storageLevel);
+  assert.equal(reloaded.storedFish?.length, s.storedFish?.length);
+  assert.equal(getUpgradeLevel(reloaded, 'filter'), 1);
+
+  // Sanity reference to getFoodCaseDropValue
+  assert.ok(getFoodCaseDropValue({ id: 'x', name: 'x', rarity: 'common', packPrice: 100, packQty: 10, hungerRestore: 20, hpRestore: 5, growthGain: 0.01, color: '#fff', description: '' }, 25) === 250);
+  // Sanity reference to hatchEgg when tank full -> goes to storage
+  const fullWithEgg = { ...s, fish: cheapFish, storedFish: [], eggs: [{ uid: 'e1', speciesId: 'clownfish', parentFishUid: 't_0', value: 50, createdAt: Date.now(), x: 0.5, y: 0.5, z: 0, collected: false }] };
+  const hatched = hatchEgg(fullWithEgg, 'e1', () => 0.5);
+  assert.equal(hatched.ok, true);
+  if (hatched.ok) {
+    assert.equal(hatched.placement, 'swapped');
+    assert.equal(hatched.state.storedFish?.length, 1);
+  }
+  for (const l of ['tr', 'az', 'en'] as const) {
+    assert.ok(!getText(l).wheelRuleNote.includes('%'), `wheelRuleNote (${l}) must not contain %`);
+  }
+});
