@@ -181,9 +181,9 @@ function pickValueBalancedWeighted<T>(
   return list[0];
 }
 
-export const TOP_1_FISH_DROP_CHANCE = 0.003; // 0.3%
-export const TOP_2_FISH_DROP_CHANCE = 0.003; // 0.3%
-export const TOP_3_FISH_DROP_CHANCE = 0.005; // 0.5%
+export const TOP_1_FISH_DROP_CHANCE = 0.001; // En pahalı balık: 0.1%
+export const TOP_2_FISH_DROP_CHANCE = 0.002; // 2. pahalı: 0.2%
+export const TOP_3_FISH_DROP_CHANCE = 0.002; // 3. pahalı: 0.2%
 
 export function getCaseTopTierDrops(caseDef: CaseDefinition): { species: FishSpecies; chance: number }[] {
   if (caseDef.kind !== 'fish') return [];
@@ -204,6 +204,10 @@ export function pickSpeciesForRarity(
       : excludeIds ?? new Set<string>();
   const eligible = getEligibleFishForCase(caseDef).filter((s) => !excluded.has(s.id));
   const pool = eligible.filter((species) => species.rarity === rarity);
+  const valuePool = eligible.filter((species) => species.sellPrice >= caseDef.price * 0.7);
+  if (valuePool.length > 0 && rng() < 0.7) {
+    return pickRarityWeightedFish(valuePool, rarity, rng);
+  }
   if (pool.length > 0) {
     return pickRarityWeightedFish(pool, rarity, rng);
   }
@@ -328,7 +332,7 @@ export function createCaseOpening(
   };
 }
 
-export const EGG_INTERVAL_MS = 15 * 60 * 1000; // Base cycle (clownfish = 15 min)
+export const EGG_INTERVAL_MS = 30 * 60 * 1000; // Balıklar yumurtaları daha yavaş bırakır
 
 /**
  * Fast, rewarding egg cycle: cheaper fish lay eggs every few minutes; rare trophy fish take longer.
@@ -337,15 +341,15 @@ export const EGG_INTERVAL_MS = 15 * 60 * 1000; // Base cycle (clownfish = 15 min
 export function getEggIntervalMsForSpecies(sp: FishSpecies): number {
   const min = 60 * 1000;
   const price = sp.sellPrice;
-  if (price <= 32) return 6 * min;
-  if (price <= 45) return 10 * min;
-  if (price <= 150) return 15 * min;
-  if (price <= 500) return 25 * min;
-  if (price <= 1500) return 40 * min;
-  if (price <= 5000) return 60 * min;
-  if (price <= 15000) return 90 * min;
-  if (price <= 60000) return 120 * min;
-  return 180 * min;
+  if (price <= 32) return 20 * min;
+  if (price <= 45) return 35 * min;
+  if (price <= 150) return 60 * min;
+  if (price <= 500) return 90 * min;
+  if (price <= 1500) return 150 * min;
+  if (price <= 5000) return 240 * min;
+  if (price <= 15000) return 360 * min;
+  if (price <= 60000) return 480 * min;
+  return 720 * min;
 }
 
 export function createFishInstance(
@@ -517,7 +521,7 @@ export function applyRealTimeElapsed(
   const hasStockedFood = Object.values(state.foodInventory ?? {}).some((q) => q > 0);
   const hungerDrainMult = hasStockedFood && autoFeedLvl > 0 ? Math.max(0.25, 1 - autoFeedLvl * 0.15) : 1;
   const eggBoostLvl = getUpgradeLevel(state, 'eggBoost');
-  const eggIntervalMult = Math.max(0.4, 1 - eggBoostLvl * 0.12);
+  const eggIntervalMult = Math.max(0.75, 1 - eggBoostLvl * 0.04);
   const growthBoostLvl = getUpgradeLevel(state, 'growthBoost');
   const eggValueMult = 1 + growthBoostLvl * 0.25;
 
@@ -1335,8 +1339,8 @@ export function getAquariumIncomePerMinute(state: GameSaveData): number {
   if (state.fish.length === 0) return 0;
   const fishValue = state.fish.reduce((sum, f) => sum + getFishSellValue(f), 0);
   const filterMult = 1 + getUpgradeLevel(state, 'filter') * 0.35;
-  // Generous live aquarium income scaled by Golden Bio-Filter upgrade!
-  return Math.max(15, Math.round(fishValue * 0.015 * filterMult));
+  // Sınırlı pasif gelir: filtre yükseltmesi yine kazancı artırır ancak eski düzeyin altında tutulur.
+  return Math.max(8, Math.round(fishValue * 0.006 * filterMult));
 }
 
 export function getPendingPassiveIncome(state: GameSaveData, nowMs = Date.now()): number {

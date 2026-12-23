@@ -540,9 +540,9 @@ export function createAquarium3D(
   const getTargetDpr = () => {
     if (isSoftwareGl) return 1;
     const raw = window.devicePixelRatio || 1;
-    if (currentQualityMode === 'low') return Math.min(raw, 1.0);
-    if (currentQualityMode === 'high') return Math.min(raw, 2.5);
-    return Math.min(raw, isMobileDevice ? 2.0 : 2.0);
+    if (currentQualityMode === 'low') return Math.min(raw, 0.85);
+    if (currentQualityMode === 'high') return Math.min(raw, 1.75);
+    return Math.min(raw, isMobileDevice ? 1.25 : 1.5);
   };
 
   let width = Math.max(320, container.clientWidth || window.innerWidth);

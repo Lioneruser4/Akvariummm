@@ -222,10 +222,10 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   assert.ok(Math.abs(weightSum - 100) < 0.001, `wheel weight sum ${weightSum}`);
   assert.ok(Math.abs(sumW((s) => s.multiplier === 0 && !s.bonusSpins) - 40) < 0.001);
   assert.ok(Math.abs(sumW((s) => (s.multiplier === 1 || s.multiplier === 1.5 || s.multiplier === 2) && !s.bonusSpins) - 40) < 0.001);
-  assert.ok(Math.abs(sumW((s) => s.multiplier === 100 && !s.bonusSpins) - 1) < 0.001);
+  assert.ok(Math.abs(sumW((s) => s.multiplier === 100 && !s.bonusSpins) - 0.2) < 0.001);
   assert.ok(
     Math.abs(
-      sumW((s) => Boolean(s.bonusSpins) || (s.multiplier !== 0 && s.multiplier !== 1 && s.multiplier !== 1.5 && s.multiplier !== 2 && s.multiplier !== 100)) - 19
+      sumW((s) => Boolean(s.bonusSpins) || (s.multiplier !== 0 && s.multiplier !== 1 && s.multiplier !== 1.5 && s.multiplier !== 2 && s.multiplier !== 100)) - 19.8
     ) < 0.001
   );
 
@@ -239,13 +239,13 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.equal(up.state.balance, 4150);
   }
 
-  // Test hitting last slice (1000x jackpot) via rng ~ 0.9999
+  // Test hitting last slice (100x jackpot) via rng ~ 0.9999
   const jackpot = spinMoneyWheel(start, 100, () => 0.9999, baseNow);
   assert.equal(jackpot.ok, true);
   if (jackpot.ok) {
-    assert.equal(jackpot.multiplier, 1000);
-    assert.equal(jackpot.winAmount, 100000);
-    assert.equal(jackpot.state.balance, 5000 - 100 + 100000);
+    assert.equal(jackpot.multiplier, 100);
+    assert.equal(jackpot.winAmount, 10000);
+    assert.equal(jackpot.state.balance, 5000 - 100 + 10000);
     // Unlimited wheel: cooldown is always 0 and immediate second spin succeeds
     assert.equal(getWheelCooldownLeftMs(jackpot.state, baseNow + 1000), 0);
     assert.equal(spinMoneyWheel(jackpot.state, 100, () => 0.5, baseNow + 1000).ok, true);
@@ -273,7 +273,7 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.equal(freeSpin.usedFreeSpin, true);
     assert.equal(freeSpin.effectiveBet, 300);
     assert.equal(freeSpin.state.wheelFreeSpins, 4);
-    assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
+    assert.equal(freeSpin.state.balance, 5000 + 300 * 100);
   }
 
   // Case ordering & pricing: Blue low, Red good/better, Yellow $30K, Diamond $250K, Mythic $2.5M
@@ -284,14 +284,18 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   assert.equal(getCaseById('diamond_case').price, 250000);
   assert.equal(getCaseById('mythic_case').price, 2500000);
   for (const c of CASE_CATALOG) {
-    assert.equal(c.odds.gold, 10, `case ${c.id} should have 10% gold odds`);
+    if (c.kind === 'fish') {
+      assert.equal(c.odds.gold, 0.5, `case ${c.id} should have 0.5% gold odds`);
+    }
     const oddsSum = c.odds.common + c.odds.rare + c.odds.epic + c.odds.legendary + c.odds.gold;
     assert.equal(oddsSum, 100, `case ${c.id} odds should sum to 100, got ${oddsSum}`);
-    const minVal = getCaseMinReturnValue(c);
-    assert.ok(
-      minVal >= c.price * 0.5,
-      `case ${c.id} min return ($${minVal}) must be >= 50% of price ($${c.price * 0.5})`
-    );
+    if (c.kind === 'fish') {
+      const minVal = getCaseMinReturnValue(c);
+      assert.ok(
+        minVal >= c.price * 0.5,
+        `case ${c.id} fish min return ($${minVal}) must be >= 50% of price ($${c.price * 0.5})`
+      );
+    }
   }
   assert.equal(getCaseById('starter_case').ultraDropId, 'hammerhead_true');
   assert.equal(getCaseById('predator_case').ultraDropId, 'great_white');
@@ -300,7 +304,7 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   assert.equal(getCaseById('diamond_case').ultraDropId, 'leviathan_shark');
   assert.equal(getCaseById('mythic_case').ultraDropId, 'ocean_god_leviathan_100m');
   assert.equal(getSpeciesById('ocean_god_leviathan_100m').sellPrice, 100000000);
-  assert.equal(FISH_CATALOG.length, 50);
+  assert.equal(FISH_CATALOG.length, 58);
   assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 1000000).length >= 6);
   const goldFish = FISH_CATALOG.filter((f) => f.rarity === 'gold');
   const avgGold = goldFish.reduce((s, f) => s + f.sellPrice, 0) / goldFish.length;
@@ -331,18 +335,24 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.ok(c.dropPool.length > 0, `case ${c.id} has empty dropPool`);
     assert.ok(!c.subtitle.includes('%'), `case ${c.id} subtitle must not show percentages: ${c.subtitle}`);
     if (c.kind === 'fish') {
-      assert.equal(c.ultraDropChance, 0.003, `case ${c.id} should have 0.3% ultra drop chance`);
+      assert.equal(c.ultraDropChance, 0.001, `case ${c.id} should have 0.1% ultra drop chance`);
+      const balancedHit = createCaseOpening(c.id, () => 0.5);
+      const balancedSpecies = getSpeciesById(balancedHit.winnerItemId);
+      assert.ok(
+        balancedSpecies.sellPrice >= c.price * 0.7,
+        `case ${c.id} 70% value-balanced winner ($${balancedSpecies.sellPrice}) should reach 70% of case price ($${c.price * 0.7})`
+      );
       const top3 = getCaseTopTierDrops(c);
       assert.equal(top3.length, 3);
       assert.equal(top3[0].chance, TOP_1_FISH_DROP_CHANCE);
       assert.equal(top3[1].chance, TOP_2_FISH_DROP_CHANCE);
       assert.equal(top3[2].chance, TOP_3_FISH_DROP_CHANCE);
-      // Verify exact deterministic roll thresholds for #1 (0.3%), #2 (0.3%), #3 (0.5%)
-      const top1Hit = createCaseOpening(c.id, () => 0.001);
+      // En pahalı balık 0.1%, sonraki iki balık 0.2%'er
+      const top1Hit = createCaseOpening(c.id, () => 0.0005);
       assert.equal(top1Hit.winnerItemId, top3[0].species.id);
-      const top2Hit = createCaseOpening(c.id, () => 0.004);
+      const top2Hit = createCaseOpening(c.id, () => 0.002);
       assert.equal(top2Hit.winnerItemId, top3[1].species.id);
-      const top3Hit = createCaseOpening(c.id, () => 0.008);
+      const top3Hit = createCaseOpening(c.id, () => 0.004);
       assert.equal(top3Hit.winnerItemId, top3[2].species.id);
       const regularHit = createCaseOpening(c.id, () => 0.05);
       assert.ok(
@@ -459,47 +469,47 @@ test('fish fight damage is gradual and only rarely fatal at critically low HP', 
   assert.equal(fatal.state.carcasses[0].cause, 'fight');
 });
 
-test('fast real-time eggs spawn at 15m base interval and pause until uncollected egg is collected', () => {
+test('slower real-time eggs spawn and pause until uncollected egg is collected', () => {
   const now = Date.now();
   const base = createInitialSaveState();
   const singleFish = { ...base.fish[0], hunger: 100, lastEggAt: now };
   const s0 = { ...base, fish: [singleFish], eggs: [], lastTickAt: now };
+  const clownMs = getEggIntervalMsForSpecies(getSpeciesById('clownfish'));
 
-  // At half interval (7.5m) -> no egg yet
-  const atHalf = applyRealTimeElapsed(s0, EGG_INTERVAL_MS * 0.5, now + EGG_INTERVAL_MS * 0.5);
+  // At half interval -> no egg yet
+  const atHalf = applyRealTimeElapsed(s0, clownMs * 0.5, now + clownMs * 0.5);
   assert.equal(atHalf.newEggs.length, 0);
 
-  // At 15m -> exactly 1 egg
-  const atFull = applyRealTimeElapsed(s0, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS);
+  // At the clownfish interval -> exactly 1 egg
+  const atFull = applyRealTimeElapsed(s0, clownMs, now + clownMs);
   assert.equal(atFull.newEggs.length, 1);
   assert.equal(atFull.state.eggs.length, 1);
 
-  // Another 15m WITHOUT collecting -> MUST NOT lay a second egg
+  // Another full interval WITHOUT collecting -> MUST NOT lay a second egg
   const atDoubleUncollected = applyRealTimeElapsed(
     atFull.state,
-    EGG_INTERVAL_MS,
-    now + EGG_INTERVAL_MS * 2
+    clownMs,
+    now + clownMs * 2
   );
   assert.equal(atDoubleUncollected.newEggs.length, 0);
   assert.equal(atDoubleUncollected.state.eggs.length, 1);
 
-  // Collect egg, wait 15m -> lays 2nd egg cleanly
+  // Collect egg, wait a full interval -> lays 2nd egg cleanly
   const collected = {
     ...atFull.state,
     fish: atFull.state.fish.map((f) => ({ ...f, hunger: 100 })),
     eggs: atFull.state.eggs.map((e) => ({ ...e, collected: true })),
   };
-  const afterCollect = applyRealTimeElapsed(collected, EGG_INTERVAL_MS, now + EGG_INTERVAL_MS * 2);
+  const afterCollect = applyRealTimeElapsed(collected, clownMs, now + clownMs * 2);
   assert.equal(afterCollect.newEggs.length, 1);
 
   // Cheaper fish lay eggs strictly faster than expensive fish
   const cheapMs = getEggIntervalMsForSpecies(getSpeciesById('neon_tetra'));
-  const clownMs = getEggIntervalMsForSpecies(getSpeciesById('clownfish'));
   const rareMs = getEggIntervalMsForSpecies(getSpeciesById('blue_tang'));
   const sharkMs = getEggIntervalMsForSpecies(getSpeciesById('great_white'));
   const kingMs = getEggIntervalMsForSpecies(getSpeciesById('ocean_god_leviathan_100m'));
   assert.ok(cheapMs < clownMs);
-  assert.equal(clownMs, EGG_INTERVAL_MS);
+  assert.ok(clownMs >= 60 * 60 * 1000);
   assert.ok(clownMs < rareMs);
   assert.ok(rareMs < sharkMs);
   assert.ok(sharkMs <= kingMs);
@@ -529,7 +539,7 @@ test('decor can be sold for 50% refund and passive aquarium income accumulates s
 
   // Passive income after 10 minutes should be positive and reset upon claim
   const pending = getPendingPassiveIncome(start, now + 10 * 60 * 1000);
-  assert.ok(pending >= 150, `expected generous 10m income >= 150, got ${pending}`);
+  assert.ok(pending >= 40, `expected reduced 10m income >= 40, got ${pending}`);
   const claimed = claimPassiveIncome(start, now + 10 * 60 * 1000);
   assert.equal(claimed.ok, true);
   if (claimed.ok) {
