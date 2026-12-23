@@ -53,9 +53,17 @@ export function CaseOpeningModal({
   const [offsetX, setOffsetX] = useState(0);
   const [fastSpin, setFastSpin] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const rafRef = useRef<number>(0);
+  const revealTimerRef = useRef<number>(0);
   const lastTickIndexRef = useRef<number>(-1);
   const doneRef = useRef(false);
+  const fastSpinRef = useRef(fastSpin);
+  const progressRef = useRef(0);
+  const lastFrameRef = useRef(0);
+
+  fastSpinRef.current = fastSpin;
 
   const caseDef = useMemo(() => getCaseById(opening.caseId), [opening.caseId]);
   const isFood = opening.kind === 'food';
@@ -72,26 +80,49 @@ export function CaseOpeningModal({
   const winnerValue = isFood ? winnerFood!.packPrice : winnerSpecies!.sellPrice;
   const canOpenAgain = balance >= caseDef.price;
 
+  const getExactTargetX = (winnerIdx: number): number => {
+    const vpW = viewportRef.current?.clientWidth || 720;
+    const cardEl = cardRefs.current[winnerIdx];
+    if (cardEl && cardEl.offsetWidth > 0) {
+      return cardEl.offsetLeft + cardEl.offsetWidth / 2 - vpW / 2;
+    }
+    return winnerIdx * STEP_W + CARD_W / 2 - vpW / 2;
+  };
+
   useEffect(() => {
     setPhase('spinning');
     setActionState('idle');
+    setOffsetX(0);
     doneRef.current = false;
     lastTickIndexRef.current = -1;
+    progressRef.current = 0;
+    lastFrameRef.current = performance.now();
     soundEngine.playCaseOpen();
 
-    const containerW = viewportRef.current?.clientWidth || 720;
-    const jitter = ((opening.winnerIndex * 17) % 34) - 17;
-    const targetX = opening.winnerIndex * STEP_W + CARD_W / 2 - containerW / 2 + jitter;
-    const durationMs = fastSpin ? 1400 : 3600;
-    const startTime = performance.now();
+    // Small deterministic sub-card landing offset kept well inside the winner card edges (±12% of width)
+    const jitterNorm = (((opening.winnerIndex * 17) % 24) - 12) / 100;
 
     const step = (now: number) => {
-      const progress = Math.min(1, (now - startTime) / durationMs);
+      if (doneRef.current) return;
+      const dt = Math.min(80, Math.max(1, now - lastFrameRef.current));
+      lastFrameRef.current = now;
+
+      // Dynamic duration: toggling Fast mid-spin smoothly accelerates remaining time without EVER restarting!
+      const durationMs = fastSpinRef.current ? 1150 : 3400;
+      progressRef.current = Math.min(1, progressRef.current + dt / durationMs);
+      const progress = progressRef.current;
+
+      const vpW = viewportRef.current?.clientWidth || 720;
+      const exactCenterX = getExactTargetX(opening.winnerIndex);
+      const cardEl = cardRefs.current[opening.winnerIndex];
+      const safeJitter = jitterNorm * (cardEl?.offsetWidth || CARD_W) * (1 - Math.pow(progress, 6));
+      const targetX = exactCenterX + safeJitter;
+
       const eased = 1 - Math.pow(1 - progress, 3.8);
       const currentX = eased * targetX;
       setOffsetX(currentX);
 
-      const centerSlot = Math.floor((currentX + containerW / 2) / STEP_W);
+      const centerSlot = Math.floor((currentX + vpW / 2) / STEP_W);
       if (centerSlot !== lastTickIndexRef.current && centerSlot >= 0) {
         lastTickIndexRef.current = centerSlot;
         soundEngine.playCaseTick(1 - progress);
@@ -99,23 +130,33 @@ export function CaseOpeningModal({
 
       if (progress < 1) {
         rafRef.current = requestAnimationFrame(step);
-      } else if (!doneRef.current) {
+      } else {
+        // Snap dead-center onto the exact winning card and hold briefly so player sees the exact landed item!
+        setOffsetX(exactCenterX);
         doneRef.current = true;
-        setPhase('revealed');
         soundEngine.playCaseReveal(winnerRarity.id, winnerValue);
+        revealTimerRef.current = window.setTimeout(() => {
+          setPhase('revealed');
+        }, 280);
       }
     };
 
     rafRef.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [opening, fastSpin, winnerRarity.id, winnerValue]);
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      window.clearTimeout(revealTimerRef.current);
+    };
+  // Depend ONLY on `opening` so toggling Fast never restarts or re-triggers a finished reveal!
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening]);
 
   const skipSpin = () => {
     if (doneRef.current) return;
     cancelAnimationFrame(rafRef.current);
-    const containerW = viewportRef.current?.clientWidth || 720;
-    setOffsetX(opening.winnerIndex * STEP_W + CARD_W / 2 - containerW / 2);
+    window.clearTimeout(revealTimerRef.current);
+    setOffsetX(getExactTargetX(opening.winnerIndex));
     doneRef.current = true;
+    progressRef.current = 1;
     setPhase('revealed');
     soundEngine.playCaseReveal(winnerRarity.id, winnerValue);
   };
@@ -233,6 +274,7 @@ export function CaseOpeningModal({
               />
               <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[3px] z-30 bg-[#f5b727] shadow-[0_0_14px_rgba(245,183,39,0.9)]" />
               <div
+                ref={stripRef}
                 className="absolute top-4 bottom-4 left-0 flex items-center"
                 style={{
                   gap: `${CARD_GAP}px`,
@@ -240,13 +282,16 @@ export function CaseOpeningModal({
                   willChange: 'transform',
                 }}
               >
-                {opening.strip.map((slot) => {
+                {opening.strip.map((slot, idx) => {
                   const r = RARITIES[slot.rarity];
                   if (slot.kind === 'food') {
                     const food = getFoodById(slot.itemId);
                     return (
                       <div
                         key={slot.key}
+                        ref={(el) => {
+                          cardRefs.current[idx] = el;
+                        }}
                         className="shrink-0 h-36 rounded-lg flex flex-col justify-between overflow-hidden border"
                         style={{
                           width: `${CARD_W}px`,
@@ -273,6 +318,9 @@ export function CaseOpeningModal({
                   return (
                     <div
                       key={slot.key}
+                      ref={(el) => {
+                        cardRefs.current[idx] = el;
+                      }}
                       className="shrink-0 h-36 rounded-lg flex flex-col justify-between overflow-hidden border"
                       style={{
                         width: `${CARD_W}px`,

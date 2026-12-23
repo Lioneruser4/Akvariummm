@@ -255,20 +255,22 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
   }
 
-  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & 5% gold / 1% top-fish odds
+  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & 10% gold / 1% top-fish odds
   assert.equal(getCaseById('starter_case').price, 640);
   assert.equal(getCaseById('predator_case').price, 2000);
   assert.equal(getCaseById('apex_case').price, 6000);
   assert.equal(getCaseById('golden_case').price, 15000);
   for (const c of CASE_CATALOG) {
-    assert.equal(c.odds.gold, 5, `case ${c.id} should have 5% gold odds`);
+    assert.equal(c.odds.gold, 10, `case ${c.id} should have 10% gold odds`);
+    const oddsSum = c.odds.common + c.odds.rare + c.odds.epic + c.odds.legendary + c.odds.gold;
+    assert.equal(oddsSum, 100, `case ${c.id} odds should sum to 100, got ${oddsSum}`);
   }
   assert.equal(getCaseById('starter_case').ultraDropId, 'hammerhead_true');
-  assert.equal(getCaseById('predator_case').ultraDropId, 'imperial_diamond_shark');
-  assert.equal(getCaseById('apex_case').ultraDropId, 'aurora_hammerhead_titan');
+  assert.equal(getCaseById('predator_case').ultraDropId, 'nova_white_shark');
+  assert.equal(getCaseById('apex_case').ultraDropId, 'crimson_sailfish_titan');
   assert.equal(getCaseById('golden_case').ultraDropId, 'eternal_ocean_monarch');
   assert.ok(getSpeciesById('eternal_ocean_monarch').sellPrice >= 1000000);
-  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 100000 && f.sellPrice <= 600000).length >= 8);
+  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 100000).length >= 20);
 
   const maxShopSell = Math.max(...SHOP_FISH_CATALOG.map((f) => f.sellPrice));
   for (const sp of CASE_ONLY_FISH_CATALOG) {
