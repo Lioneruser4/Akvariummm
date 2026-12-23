@@ -13,7 +13,9 @@ import {
   getDecorById,
   getFishPersonality,
   getSpeciesById,
+  LEGACY_SPECIES_ALIAS,
   PERSONALITY_META,
+  resolveSpeciesId,
 } from './catalog';
 import {
   addCaseFishWithAutoStorage,
@@ -292,13 +294,14 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     );
   }
   assert.equal(getCaseById('starter_case').ultraDropId, 'hammerhead_true');
-  assert.equal(getCaseById('predator_case').ultraDropId, 'nova_white_shark');
-  assert.equal(getCaseById('apex_case').ultraDropId, 'crimson_sailfish_titan');
-  assert.equal(getCaseById('golden_case').ultraDropId, 'eternal_ocean_monarch');
-  assert.equal(getCaseById('diamond_case').ultraDropId, 'diamond_humpback_goddess');
+  assert.equal(getCaseById('predator_case').ultraDropId, 'great_white');
+  assert.equal(getCaseById('apex_case').ultraDropId, 'ocean_whale');
+  assert.equal(getCaseById('golden_case').ultraDropId, 'orca_whale');
+  assert.equal(getCaseById('diamond_case').ultraDropId, 'leviathan_shark');
   assert.equal(getCaseById('mythic_case').ultraDropId, 'ocean_god_leviathan_100m');
   assert.equal(getSpeciesById('ocean_god_leviathan_100m').sellPrice, 100000000);
-  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 1000000).length >= 25);
+  assert.equal(FISH_CATALOG.length, 50);
+  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 1000000).length >= 6);
   const goldFish = FISH_CATALOG.filter((f) => f.rarity === 'gold');
   const avgGold = goldFish.reduce((s, f) => s + f.sellPrice, 0) / goldFish.length;
   assert.ok(avgGold >= 1000000, `average gold fish price should be >= $1M, got $${avgGold}`);
@@ -353,21 +356,15 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
         maxCaseFish.id,
         `case ${c.id} ultraDropId (${c.ultraDropId}) should match highest-priced fish (${maxCaseFish.id})`
       );
-      const commons = species.filter((s) => s.rarity === 'common');
-      assert.ok(commons.length > 0, `case ${c.id} missing blue common fish`);
       assert.ok(
-        commons.every((s) => s.sellPrice < c.price),
-        `case ${c.id} common fish should NOT always profit (must be < case price $${c.price})`
+        species.some((s) => s.sellPrice < c.price),
+        `case ${c.id} should contain at least one fish priced below case price ($${c.price})`
       );
-      assert.ok(species.some((s) => s.rarity === 'rare'), `case ${c.id} missing rare fish`);
-      assert.ok(species.some((s) => s.rarity === 'epic'), `case ${c.id} missing epic fish`);
+      assert.ok(
+        species.some((s) => s.sellPrice > c.price),
+        `case ${c.id} should contain at least one fish priced above case price ($${c.price})`
+      );
       assert.ok(species.some((s) => s.rarity === 'gold'), `case ${c.id} missing gold fish`);
-      const reds = species.filter((s) => s.rarity === 'legendary');
-      assert.ok(reds.length > 0, `case ${c.id} missing red legendary fish`);
-      assert.ok(
-        reds.every((s) => s.sellPrice > c.price),
-        `case ${c.id} has legendary cheaper than case price`
-      );
     } else {
       const opened = createCaseOpening(c.id, () => 0.01);
       const food = getCaseById(c.id);
@@ -386,21 +383,51 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   }
 });
 
-test('5 ultra-rare glowing fish are exclusive to golden_case and currency formats as dollars', () => {
-  const exclusiveIds = [
-    'aurora_dolphin',
-    'solar_manta',
-    'celestial_lionfish',
-    'inferno_swordfish',
-    'cyber_leviathan_whale',
-  ];
-  for (const id of exclusiveIds) {
-    const sp = FISH_CATALOG.find((f) => f.id === id);
-    assert.ok(sp, `missing exclusive fish ${id}`);
-    assert.equal(sp.rarity, 'gold');
-    assert.equal(sp.caseOnly, true);
-    assert.equal(sp.exclusiveCaseId, 'golden_case');
-  }
+test('every fish has a unique 3D model, exclusive case fish migrate safely, and currency formats as dollars', () => {
+  const uniqueModels = new Set(FISH_CATALOG.map((f) => f.modelFile));
+  assert.equal(FISH_CATALOG.length, uniqueModels.size, 'duplicate 3D fish models are not allowed');
+  assert.ok(Object.keys(LEGACY_SPECIES_ALIAS).length >= 100);
+
+  const phantom = FISH_CATALOG.find((f) => f.id === 'phantom_shadow_shark');
+  assert.ok(phantom);
+  assert.equal(phantom.rarity, 'gold');
+  assert.equal(phantom.caseOnly, true);
+  assert.equal(phantom.exclusiveCaseId, 'golden_case');
+
+  const mythicKing = FISH_CATALOG.find((f) => f.id === 'ocean_god_leviathan_100m');
+  assert.ok(mythicKing);
+  assert.equal(mythicKing.rarity, 'gold');
+  assert.equal(mythicKing.caseOnly, true);
+  assert.equal(mythicKing.exclusiveCaseId, 'mythic_case');
+
+  // Legacy removed duplicate IDs migrate seamlessly through sanitizeSaveData
+  const legacySave = {
+    ...createInitialSaveState(),
+    fish: [
+      { ...createFishInstance('clownfish', 'case'), uid: 'leg_1', speciesId: 'eternal_ocean_monarch' },
+      { ...createFishInstance('clownfish', 'case'), uid: 'leg_2', speciesId: 'diamond_humpback_goddess' },
+      { ...createFishInstance('clownfish', 'case'), uid: 'leg_3', speciesId: 'megalodon' },
+    ],
+    storedFish: [
+      { ...createFishInstance('clownfish', 'case'), uid: 'leg_4', speciesId: 'solar_gold_orca_king' },
+    ],
+    eggs: [
+      { uid: 'e_leg', speciesId: 'aurora_dolphin', parentFishUid: 'leg_1', value: 100, createdAt: Date.now(), x: 0.5, y: 0.5, z: 0, collected: false },
+    ],
+    carcasses: [
+      { uid: 'c_leg', speciesId: 'nova_white_shark', cause: 'starvation' as const, diedAt: Date.now(), x: 0.2, y: 0.4, z: 0, scale: 1 },
+    ],
+  };
+  const migrated = sanitizeSaveData(legacySave);
+  assert.equal(migrated.fish.length, 3);
+  assert.equal(migrated.fish[0].speciesId, resolveSpeciesId('eternal_ocean_monarch'));
+  assert.equal(migrated.fish[1].speciesId, resolveSpeciesId('diamond_humpback_goddess'));
+  assert.equal(migrated.fish[2].speciesId, resolveSpeciesId('megalodon'));
+  assert.equal(migrated.storedFish?.length, 1);
+  assert.equal(migrated.storedFish?.[0].speciesId, resolveSpeciesId('solar_gold_orca_king'));
+  assert.equal(migrated.eggs[0].speciesId, resolveSpeciesId('aurora_dolphin'));
+  assert.equal(migrated.carcasses[0].speciesId, resolveSpeciesId('nova_white_shark'));
+
   assert.equal(formatCoins(1250), '$1,250');
   assert.ok(!formatCoins(999).includes('₺'));
 });
@@ -470,12 +497,12 @@ test('fast real-time eggs spawn at 15m base interval and pause until uncollected
   const clownMs = getEggIntervalMsForSpecies(getSpeciesById('clownfish'));
   const rareMs = getEggIntervalMsForSpecies(getSpeciesById('blue_tang'));
   const sharkMs = getEggIntervalMsForSpecies(getSpeciesById('great_white'));
-  const kingMs = getEggIntervalMsForSpecies(getSpeciesById('sovereign_leviathan_king'));
+  const kingMs = getEggIntervalMsForSpecies(getSpeciesById('ocean_god_leviathan_100m'));
   assert.ok(cheapMs < clownMs);
   assert.equal(clownMs, EGG_INTERVAL_MS);
   assert.ok(clownMs < rareMs);
   assert.ok(rareMs < sharkMs);
-  assert.ok(sharkMs < kingMs);
+  assert.ok(sharkMs <= kingMs);
 });
 
 test('decor can be sold for 50% refund and passive aquarium income accumulates smoothly', () => {

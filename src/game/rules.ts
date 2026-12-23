@@ -19,6 +19,7 @@ import {
   getStorageTier,
   getTankThemeById,
   getTankTier,
+  resolveSpeciesId,
 } from './catalog';
 import {
   CaseDefinition,
@@ -1565,7 +1566,12 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
 
   const fish = Array.isArray(obj.fish)
     ? (obj.fish as OwnedFish[])
-        .filter((f) => Boolean(f && typeof f.uid === 'string' && validSpecies.has(f.speciesId)))
+        .filter((f) => Boolean(f && typeof f.uid === 'string' && typeof f.speciesId === 'string'))
+        .map((f) => {
+          const speciesId = resolveSpeciesId(f.speciesId);
+          return { ...f, speciesId };
+        })
+        .filter((f) => validSpecies.has(f.speciesId))
         .map((f) => {
           const sp = getSpeciesById(f.speciesId);
           return {
@@ -1593,13 +1599,17 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
 
   const eggs = Array.isArray(obj.eggs)
     ? (obj.eggs as TankEgg[])
-        .filter((e) => Boolean(e && typeof e.uid === 'string' && validSpecies.has(e.speciesId)))
+        .filter((e) => Boolean(e && typeof e.uid === 'string' && typeof e.speciesId === 'string'))
+        .map((e) => ({ ...e, speciesId: resolveSpeciesId(e.speciesId) }))
+        .filter((e) => validSpecies.has(e.speciesId))
         .slice(0, MAX_TANK_EGGS)
     : [];
 
   const carcasses = Array.isArray(obj.carcasses)
     ? (obj.carcasses as TankCarcass[])
-        .filter((c) => Boolean(c && typeof c.uid === 'string' && validSpecies.has(c.speciesId)))
+        .filter((c) => Boolean(c && typeof c.uid === 'string' && typeof c.speciesId === 'string'))
+        .map((c) => ({ ...c, speciesId: resolveSpeciesId(c.speciesId) }))
+        .filter((c) => validSpecies.has(c.speciesId))
         .slice(0, MAX_TANK_CARCASSES)
     : [];
 
@@ -1649,7 +1659,9 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
 
   const storedFish = Array.isArray(obj.storedFish)
     ? (obj.storedFish as OwnedFish[])
-        .filter((f) => Boolean(f && typeof f.uid === 'string' && validSpecies.has(f.speciesId)))
+        .filter((f) => Boolean(f && typeof f.uid === 'string' && typeof f.speciesId === 'string'))
+        .map((f) => ({ ...f, speciesId: resolveSpeciesId(f.speciesId) }))
+        .filter((f) => validSpecies.has(f.speciesId))
         .map((f) => {
           const sp = getSpeciesById(f.speciesId);
           return {
