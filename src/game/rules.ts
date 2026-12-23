@@ -1207,6 +1207,19 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       typeof obj.lastIncomeClaimAt === 'number' && Number.isFinite(obj.lastIncomeClaimAt)
         ? obj.lastIncomeClaimAt
         : now,
+    pendingWheelWin:
+      obj.pendingWheelWin &&
+      typeof obj.pendingWheelWin === 'object' &&
+      typeof (obj.pendingWheelWin as Record<string, unknown>).ticketId === 'string' &&
+      typeof (obj.pendingWheelWin as Record<string, unknown>).winAmount === 'number' &&
+      (obj.pendingWheelWin as Record<string, unknown>).winAmount as number > 0
+        ? {
+            ticketId: String((obj.pendingWheelWin as Record<string, unknown>).ticketId),
+            winAmount: Math.round(Number((obj.pendingWheelWin as Record<string, unknown>).winAmount)),
+            bet: Math.max(0, Math.round(Number((obj.pendingWheelWin as Record<string, unknown>).bet ?? 0))),
+            multiplier: Number((obj.pendingWheelWin as Record<string, unknown>).multiplier ?? 0),
+          }
+        : null,
   };
 }
 

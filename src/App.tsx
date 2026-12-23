@@ -71,6 +71,14 @@ export default function App() {
     } catch {
       loaded = createInitialSaveState(initialProfile);
     }
+    // Recover any unpaid wheel win if the app closed/reloaded mid-spin!
+    if (loaded.pendingWheelWin && loaded.pendingWheelWin.winAmount > 0) {
+      loaded = {
+        ...loaded,
+        balance: loaded.balance + loaded.pendingWheelWin.winAmount,
+        pendingWheelWin: null,
+      };
+    }
     // Catch up real elapsed hunger since last close!
     const deltaMs = Date.now() - loaded.lastTickAt;
     if (deltaMs > 5000) {
@@ -665,6 +673,20 @@ export default function App() {
     showToast(`${getTankTier(res.newLevel).name[lang]} · ${res.maxFish} ${t.fish}!`);
   }, [lang, showToast, t.fish]);
 
+  const handleWheelRevealWin = useCallback((ticket: WheelSpinTicket) => {
+    setSave((prev) => {
+      if (prev.pendingWheelWin && prev.pendingWheelWin.ticketId === ticket.ticketId) {
+        return {
+          ...prev,
+          balance: prev.balance + prev.pendingWheelWin.winAmount,
+          pendingWheelWin: null,
+        };
+      }
+      // If pendingWheelWin was already cleared, do NOT double-pay!
+      return prev;
+    });
+  }, []);
+
   const handleWheelRequestSpin = useCallback(
     (bet: number): WheelSpinTicket | null => {
       const now = Date.now();
@@ -673,7 +695,17 @@ export default function App() {
         showToast(res.error);
         return null;
       }
-      // Deduct bet immediately (unless free spin), persist cooldown/free spins & anti-streak state
+      const ticketId = `wh_${now}_${Math.floor(Math.random() * 1_000_000)}`;
+      const pending =
+        res.winAmount > 0
+          ? {
+              ticketId,
+              winAmount: res.winAmount,
+              bet: res.effectiveBet,
+              multiplier: res.multiplier,
+            }
+          : null;
+      // Deduct bet immediately (unless free spin) AND store crash-safe pendingWheelWin!
       setSave((prev) => ({
         ...prev,
         balance: res.usedFreeSpin ? prev.balance : Math.max(0, prev.balance - res.effectiveBet),
@@ -681,8 +713,10 @@ export default function App() {
         lastWheelSpinAt: res.state.lastWheelSpinAt,
         wheelFreeSpins: res.state.wheelFreeSpins,
         wheelFreeSpinBet: res.state.wheelFreeSpinBet,
+        pendingWheelWin: pending,
       }));
-      return {
+      const ticket: WheelSpinTicket = {
+        ticketId,
         segmentIndex: res.segmentIndex,
         multiplier: res.multiplier,
         winAmount: res.winAmount,
@@ -690,14 +724,16 @@ export default function App() {
         bonusSpins: res.bonusSpins,
         usedFreeSpin: res.usedFreeSpin,
       };
+      // Absolute failsafe: even if modal unmounts/hangs, credit payout after 4.4s!
+      if (pending) {
+        window.setTimeout(() => {
+          handleWheelRevealWin(ticket);
+        }, 4400);
+      }
+      return ticket;
     },
-    [showToast]
+    [showToast, handleWheelRevealWin]
   );
-
-  const handleWheelRevealWin = useCallback((ticket: WheelSpinTicket) => {
-    if (ticket.winAmount <= 0) return;
-    setSave((prev) => ({ ...prev, balance: prev.balance + ticket.winAmount }));
-  }, []);
 
   const handleCycleLightMode = useCallback(() => {
     setLightMode((prev) => {

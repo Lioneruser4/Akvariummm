@@ -280,4 +280,7 @@ export interface GameSaveData {
   wheelFreeSpinBet?: number;
   qualityMode?: 'auto' | 'low' | 'high';
   lastIncomeClaimAt?: number;
+  pendingWheelWin?: { ticketId: string; winAmount: number; bet: number; multiplier: number } | null;
 }
+
+export type FishPersonality = 'shy' | 'playful' | 'social' | 'lazy' | 'guardian' | 'hunter';

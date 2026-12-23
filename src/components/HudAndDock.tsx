@@ -29,12 +29,14 @@ import {
   CASE_ONLY_FISH_CATALOG,
   DECOR_CATALOG,
   FOOD_CATALOG,
+  PERSONALITY_META,
   RARITIES,
   SHOP_FISH_CATALOG,
   TANK_UPGRADES,
   TEMPERAMENT_LABELS,
   formatCoins,
   getDecorById,
+  getFishPersonality,
   getFoodById,
   getSpeciesById,
   getTankTier,
@@ -328,6 +330,15 @@ export function HudAndDock({
               <div>{t.size}: <span className="text-[#38bdf8] font-bold">{selectedFish.growth.toFixed(2)}x</span></div>
               <div>{t.value}: <span className="text-[#4ade80] font-semibold">{formatCoins(getFishSellValue(selectedFish))}</span></div>
               <div>{t.hp}: {Math.round(selectedFish.hp)}/{activeSpecies.maxHp}</div>
+              {(() => {
+                const pKey = getFishPersonality(activeSpecies);
+                const pm = PERSONALITY_META[pKey];
+                return (
+                  <div className="font-sans font-bold text-[10px]" style={{ color: pm.color }}>
+                    Kişilik: {pm.label[lang]}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

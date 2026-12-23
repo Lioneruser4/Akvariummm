@@ -6,6 +6,7 @@ import { LangCode, getText } from '../game/i18n';
 import { CoinSvg } from './FishPreviewIcon';
 
 export interface WheelSpinTicket {
+  ticketId: string;
   segmentIndex: number;
   multiplier: number;
   winAmount: number;
@@ -68,11 +69,39 @@ export function MoneyWheelModal({
   const [lastResult, setLastResult] = useState<WheelSpinTicket | null>(null);
 
   const rafRef = useRef<number>(0);
+  const finishTimerRef = useRef<number>(0);
   const rotationRef = useRef(0);
   const lastSliceRef = useRef(-1);
+  const activeTicketRef = useRef<WheelSpinTicket | null>(null);
+  const paidTicketIdRef = useRef<string | null>(null);
+  const onRevealWinRef = useRef(onRevealWin);
+  onRevealWinRef.current = onRevealWin;
+
+  const flushActiveTicket = (ticket: WheelSpinTicket | null) => {
+    if (!ticket) return;
+    if (paidTicketIdRef.current === ticket.ticketId) return;
+    paidTicketIdRef.current = ticket.ticketId;
+    activeTicketRef.current = null;
+    window.clearTimeout(finishTimerRef.current);
+    cancelAnimationFrame(rafRef.current);
+    onRevealWinRef.current(ticket);
+  };
 
   useEffect(() => {
-    return () => cancelAnimationFrame(rafRef.current);
+    const handleVis = () => {
+      if (document.hidden && activeTicketRef.current) {
+        flushActiveTicket(activeTicketRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVis);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVis);
+      window.clearTimeout(finishTimerRef.current);
+      cancelAnimationFrame(rafRef.current);
+      if (activeTicketRef.current) {
+        flushActiveTicket(activeTicketRef.current);
+      }
+    };
   }, []);
 
   const hasFreeSpin = freeSpins > 0;
@@ -111,6 +140,8 @@ export function MoneyWheelModal({
     const ticket = onRequestSpin(safeBet);
     if (!ticket) return;
 
+    activeTicketRef.current = ticket;
+    paidTicketIdRef.current = null;
     setSpinning(true);
     setLastResult(null);
 
@@ -126,6 +157,40 @@ export function MoneyWheelModal({
 
     const durationMs = 4100;
     const startedAt = performance.now();
+
+    const finishSpin = () => {
+      if (paidTicketIdRef.current === ticket.ticketId) return;
+      rotationRef.current = endRot;
+      setRotationDeg(endRot);
+      setSpinning(false);
+      setLastResult(ticket);
+      flushActiveTicket(ticket);
+      if (!ticket.usedFreeSpin && ticket.winAmount > 0) {
+        setBet((prev) => Math.min(Math.max(10, prev), ticket.winAmount));
+      }
+      soundEngine.playWheelStop();
+      window.setTimeout(() => {
+        if ((ticket.bonusSpins ?? 0) > 0) {
+          soundEngine.playWheelWin('legendary');
+        } else if (ticket.multiplier >= 100) {
+          soundEngine.playWheelWin('gold');
+        } else if (ticket.multiplier >= 10) {
+          soundEngine.playWheelWin('legendary');
+        } else if (ticket.multiplier >= 3) {
+          soundEngine.playWheelWin('epic');
+        } else if (ticket.multiplier >= 1.5) {
+          soundEngine.playWheelWin('rare');
+        } else if (ticket.multiplier > 0) {
+          soundEngine.playWheelWin('common');
+        } else {
+          soundEngine.playWheelLose();
+        }
+      }, 90);
+    };
+
+    // Hard timeout guarantee: even if WebView throttles rAF, the win ALWAYS pays out!
+    window.clearTimeout(finishTimerRef.current);
+    finishTimerRef.current = window.setTimeout(finishSpin, durationMs + 180);
 
     const step = (now: number) => {
       const p = Math.min(1, (now - startedAt) / durationMs);
@@ -146,27 +211,7 @@ export function MoneyWheelModal({
       if (p < 1) {
         rafRef.current = requestAnimationFrame(step);
       } else {
-        setSpinning(false);
-        setLastResult(ticket);
-        onRevealWin(ticket);
-        soundEngine.playWheelStop();
-        window.setTimeout(() => {
-          if ((ticket.bonusSpins ?? 0) > 0) {
-            soundEngine.playWheelWin('legendary');
-          } else if (ticket.multiplier >= 100) {
-            soundEngine.playWheelWin('gold');
-          } else if (ticket.multiplier >= 10) {
-            soundEngine.playWheelWin('legendary');
-          } else if (ticket.multiplier >= 3) {
-            soundEngine.playWheelWin('epic');
-          } else if (ticket.multiplier >= 1.5) {
-            soundEngine.playWheelWin('rare');
-          } else if (ticket.multiplier > 0) {
-            soundEngine.playWheelWin('common');
-          } else {
-            soundEngine.playWheelLose();
-          }
-        }, 90);
+        finishSpin();
       }
     };
 
@@ -278,12 +323,7 @@ export function MoneyWheelModal({
               <circle cx="160" cy="160" r="146" fill="#081f30" />
 
               {/* Rotating Wheel Group */}
-              <g
-                style={{
-                  transform: `rotate(${rotationDeg}deg)`,
-                  transformOrigin: '160px 160px',
-                }}
-              >
+              <g transform={`rotate(${rotationDeg} 160 160)`}>
                 {slices.map(({ seg, i, path, midA, labelPos }) => {
                   const isMythic = seg.multiplier >= 500;
                   const isJackpot = seg.multiplier >= 50;

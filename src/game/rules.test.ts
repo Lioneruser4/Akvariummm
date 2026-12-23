@@ -9,7 +9,9 @@ import {
   formatCoins,
   getCaseById,
   getDecorById,
+  getFishPersonality,
   getSpeciesById,
+  PERSONALITY_META,
 } from './catalog';
 import {
   applyFishFightDamage,
@@ -247,20 +249,33 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
     assert.equal(freeSpin.state.balance, 5000 + 300 * 1000);
   }
 
-  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & exact gold odds
+  // Case ordering & pricing: Blue low, Red good/better, Yellow most expensive & 5% gold / 1% top-fish odds
   assert.equal(getCaseById('starter_case').price, 640);
   assert.equal(getCaseById('predator_case').price, 2000);
   assert.equal(getCaseById('apex_case').price, 6000);
   assert.equal(getCaseById('golden_case').price, 15000);
-  assert.equal(getCaseById('starter_case').odds.gold, 10);
-  assert.equal(getCaseById('predator_case').odds.gold, 10);
-  assert.equal(getCaseById('apex_case').odds.gold, 10);
-  assert.equal(getCaseById('food_case_basic').odds.gold, 10);
-  assert.equal(getCaseById('food_case_royal').odds.gold, 10);
-  assert.equal(getCaseById('golden_case').odds.gold, 5);
-  assert.equal(getCaseById('golden_case').ultraDropId, 'sovereign_leviathan_king');
-  assert.equal(getCaseById('golden_case').ultraDropChance, 0.01);
-  assert.ok(getSpeciesById('sovereign_leviathan_king').sellPrice > 100000);
+  for (const c of CASE_CATALOG) {
+    assert.equal(c.odds.gold, 5, `case ${c.id} should have 5% gold odds`);
+  }
+  assert.equal(getCaseById('starter_case').ultraDropId, 'hammerhead_true');
+  assert.equal(getCaseById('predator_case').ultraDropId, 'imperial_diamond_shark');
+  assert.equal(getCaseById('apex_case').ultraDropId, 'aurora_hammerhead_titan');
+  assert.equal(getCaseById('golden_case').ultraDropId, 'eternal_ocean_monarch');
+  assert.ok(getSpeciesById('eternal_ocean_monarch').sellPrice >= 1000000);
+  assert.ok(FISH_CATALOG.filter((f) => f.sellPrice >= 100000 && f.sellPrice <= 600000).length >= 8);
+
+  const maxShopSell = Math.max(...SHOP_FISH_CATALOG.map((f) => f.sellPrice));
+  for (const sp of CASE_ONLY_FISH_CATALOG) {
+    assert.ok(
+      sp.sellPrice > maxShopSell,
+      `caseOnly fish ${sp.id} ($${sp.sellPrice}) must exceed max shop sell ($${maxShopSell})`
+    );
+  }
+  for (const sp of FISH_CATALOG) {
+    const p = getFishPersonality(sp);
+    assert.ok(Boolean(PERSONALITY_META[p]), `invalid personality ${p} for ${sp.id}`);
+  }
+
   assert.equal(getCaseById('golden_case').accentColor, '#facc15');
   assert.ok(getCaseById('golden_case').price > getCaseById('apex_case').price);
   assert.ok(getCaseById('apex_case').price > getCaseById('predator_case').price);
@@ -270,7 +285,14 @@ test('tank upgrades increase capacity and unlimited money wheel enforces exact o
   for (const c of CASE_CATALOG) {
     assert.ok(c.dropPool.length > 0, `case ${c.id} has empty dropPool`);
     if (c.kind === 'fish') {
+      assert.equal(c.ultraDropChance, 0.01, `case ${c.id} should have 1% ultra drop chance`);
       const species = c.dropPool.map((id) => getSpeciesById(id));
+      const maxCaseFish = species.reduce((best, cur) => (cur.sellPrice > best.sellPrice ? cur : best), species[0]);
+      assert.equal(
+        c.ultraDropId,
+        maxCaseFish.id,
+        `case ${c.id} ultraDropId (${c.ultraDropId}) should match highest-priced fish (${maxCaseFish.id})`
+      );
       assert.ok(species.some((s) => s.rarity === 'common'), `case ${c.id} missing blue common fish`);
       assert.ok(species.some((s) => s.rarity === 'rare'), `case ${c.id} missing rare fish`);
       assert.ok(species.some((s) => s.rarity === 'epic'), `case ${c.id} missing epic fish`);
@@ -409,6 +431,16 @@ test('decor can be sold for 50% refund and passive aquarium income accumulates s
     assert.equal(claimed.state.balance, start.balance + pending);
     assert.equal(getPendingPassiveIncome(claimed.state, now + 10 * 60 * 1000), 0);
   }
+  // Pending wheel win must survive reload sanitization for crash-safe payout recovery
+  const withPending = sanitizeSaveData({
+    ...start,
+    pendingWheelWin: { ticketId: 'w_test_1', winAmount: 50000, bet: 10000, multiplier: 5 },
+  });
+  assert.deepEqual(withPending.pendingWheelWin, {
+    ticketId: 'w_test_1',
+    winAmount: 50000,
+    bet: 10000,
+    multiplier: 5,
+  });
 });
-
 
