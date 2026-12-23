@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Plus, Sparkles, X } from 'lucide-react';
+import { Check, FastForward, Plus, Sparkles, X } from 'lucide-react';
 import { soundEngine } from '../game/audio';
 import { formatCoins, getCaseById, getFoodById, getSpeciesById, RARITIES } from '../game/catalog';
 import { LangCode, getText } from '../game/i18n';
@@ -8,6 +8,7 @@ import { CaseSvg, CoinSvg, FishPreviewIcon } from './FishPreviewIcon';
 
 interface CaseOpeningModalProps {
   opening: CaseOpeningResult;
+  balance: number;
   lang: LangCode;
   onAddFishToTank: (speciesId: string) => void;
   onQuickSellFish: (speciesId: string) => void;
@@ -38,6 +39,7 @@ function FoodOrbIcon({ color, emissiveColor, size = 44 }: { color: string; emiss
 
 export function CaseOpeningModal({
   opening,
+  balance,
   lang,
   onAddFishToTank,
   onQuickSellFish,
@@ -47,6 +49,7 @@ export function CaseOpeningModal({
 }: CaseOpeningModalProps) {
   const t = getText(lang);
   const [phase, setPhase] = useState<'spinning' | 'revealed'>('spinning');
+  const [actionState, setActionState] = useState<'idle' | 'added' | 'sold' | 'claimed'>('idle');
   const [offsetX, setOffsetX] = useState(0);
   const [fastSpin, setFastSpin] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -67,9 +70,11 @@ export function CaseOpeningModal({
   const winnerRarity = RARITIES[isFood ? winnerFood!.rarity : winnerSpecies!.rarity];
 
   const winnerValue = isFood ? winnerFood!.packPrice : winnerSpecies!.sellPrice;
+  const canOpenAgain = balance >= caseDef.price;
 
   useEffect(() => {
     setPhase('spinning');
+    setActionState('idle');
     doneRef.current = false;
     lastTickIndexRef.current = -1;
     soundEngine.playCaseOpen();
@@ -77,22 +82,22 @@ export function CaseOpeningModal({
     const containerW = viewportRef.current?.clientWidth || 720;
     const jitter = ((opening.winnerIndex * 17) % 34) - 17;
     const targetX = opening.winnerIndex * STEP_W + CARD_W / 2 - containerW / 2 + jitter;
-    const durationMs = fastSpin ? 1500 : 3900;
+    const durationMs = fastSpin ? 1400 : 3600;
     const startTime = performance.now();
 
     const step = (now: number) => {
-      const t = Math.min(1, (now - startTime) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 3.8);
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3.8);
       const currentX = eased * targetX;
       setOffsetX(currentX);
 
       const centerSlot = Math.floor((currentX + containerW / 2) / STEP_W);
       if (centerSlot !== lastTickIndexRef.current && centerSlot >= 0) {
         lastTickIndexRef.current = centerSlot;
-        soundEngine.playCaseTick(1 - t);
+        soundEngine.playCaseTick(1 - progress);
       }
 
-      if (t < 1) {
+      if (progress < 1) {
         rafRef.current = requestAnimationFrame(step);
       } else if (!doneRef.current) {
         doneRef.current = true;
@@ -115,12 +120,31 @@ export function CaseOpeningModal({
     soundEngine.playCaseReveal(winnerRarity.id, winnerValue);
   };
 
+  const handleAdd = () => {
+    if (actionState !== 'idle' || !winnerSpecies) return;
+    setActionState('added');
+    onAddFishToTank(winnerSpecies.id);
+  };
+
+  const handleSell = () => {
+    if (actionState !== 'idle' || !winnerSpecies) return;
+    setActionState('sold');
+    soundEngine.playCoin();
+    onQuickSellFish(winnerSpecies.id);
+  };
+
+  const handleClaim = () => {
+    if (actionState !== 'idle' || !winnerFood) return;
+    setActionState('claimed');
+    onClaimFood(winnerFood.id, opening.winnerQty);
+  };
+
   return (
     <div
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
       className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain touch-pan-y"
-      style={{ backgroundColor: 'rgba(3, 14, 24, 0.86)' }}
+      style={{ backgroundColor: 'rgba(3, 14, 24, 0.88)' }}
       role="dialog"
       aria-modal="true"
       aria-label={`${caseDef.name} açılımı`}
@@ -136,7 +160,7 @@ export function CaseOpeningModal({
               : '0 24px 70px rgba(0,0,0,0.65)',
         }}
       >
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-5 py-3 border-b border-white/10">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-white/10">
           <div className="flex items-center gap-3">
             <CaseSvg accent={caseDef.accentColor} className="w-10 h-8" />
             <div>
@@ -155,37 +179,32 @@ export function CaseOpeningModal({
           </div>
 
           <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/75 border border-amber-300/35 text-xs font-mono-num font-bold text-[#fde047]">
+              <CoinSvg className="w-3.5 h-3.5" />
+              {formatCoins(balance)}
+            </div>
             {phase === 'spinning' && (
               <button
                 type="button"
-                onClick={() => {
-                  soundEngine.playTap();
-                  skipSpin();
-                }}
+                onClick={skipSpin}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-100 bg-white/10 hover:bg-white/20 cursor-pointer"
               >
                 <FastForward className="w-3.5 h-3.5" />
                 {t.skip}
               </button>
             )}
-            <label className="inline-flex items-center gap-1.5 text-xs text-sky-100/80 px-2 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-xs text-sky-100/80 px-1.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={fastSpin}
-                onChange={(e) => {
-                  soundEngine.playTap();
-                  setFastSpin(e.target.checked);
-                }}
+                onChange={(e) => setFastSpin(e.target.checked)}
                 className="accent-[#f5b727]"
               />
               {t.fast}
             </label>
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playTap();
-                onClose();
-              }}
+              onClick={onClose}
               aria-label={t.close}
               className="p-2 rounded-lg text-sky-200/80 hover:text-white hover:bg-white/10 cursor-pointer"
             >
@@ -338,42 +357,52 @@ export function CaseOpeningModal({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
-              {isFood ? (
-                <button
-                  type="button"
-                  onClick={() => onClaimFood(winnerFood!.id, opening.winnerQty)}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  {t.claimFood} (x{opening.winnerQty})
-                </button>
-              ) : (
-                <>
+              {actionState === 'idle' ? (
+                isFood ? (
                   <button
                     type="button"
-                    onClick={() => onAddFishToTank(winnerSpecies!.id)}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#38bdf8] hover:bg-[#7dd3fc] cursor-pointer"
+                    onClick={handleClaim}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
-                    {t.addToTank}
+                    {t.claimFood} (x{opening.winnerQty})
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onQuickSellFish(winnerSpecies!.id)}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#081f14] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
-                  >
-                    <CoinSvg className="w-4 h-4" />
-                    {t.quickSell} ({formatCoins(winnerSpecies!.sellPrice)})
-                  </button>
-                </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleAdd}
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#041824] bg-[#38bdf8] hover:bg-[#7dd3fc] cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t.addToTank}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSell}
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#081f14] bg-[#4ade80] hover:bg-[#86efac] cursor-pointer"
+                    >
+                      <CoinSvg className="w-4 h-4" />
+                      {t.quickSell} ({formatCoins(winnerSpecies!.sellPrice)})
+                    </button>
+                  </>
+                )
+              ) : (
+                <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 font-display font-bold text-sm">
+                  <Check className="w-4 h-4" />
+                  {actionState === 'added'
+                    ? 'Akvaryuma eklendi!'
+                    : actionState === 'sold'
+                    ? `Satıldı! (+${formatCoins(winnerSpecies!.sellPrice)})`
+                    : `Yem eklendi! (x${opening.winnerQty})`}
+                </div>
               )}
+
               <button
                 type="button"
-                onClick={() => {
-                  soundEngine.playTap();
-                  onOpenAnother(caseDef.id);
-                }}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-sky-100 bg-white/10 hover:bg-white/20 cursor-pointer"
+                disabled={!canOpenAgain}
+                onClick={() => onOpenAnother(caseDef.id)}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-display font-bold text-sm text-[#081726] bg-[#fbbf24] hover:bg-[#fde047] disabled:bg-slate-700 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition"
               >
                 {t.openAgain} ({formatCoins(caseDef.price)})
               </button>

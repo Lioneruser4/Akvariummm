@@ -279,4 +279,5 @@ export interface GameSaveData {
   wheelFreeSpins?: number;
   wheelFreeSpinBet?: number;
   qualityMode?: 'auto' | 'low' | 'high';
+  lastIncomeClaimAt?: number;
 }

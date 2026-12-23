@@ -535,8 +535,8 @@ export function createAquarium3D(
     if (isSoftwareGl) return 1;
     const raw = window.devicePixelRatio || 1;
     if (currentQualityMode === 'low') return Math.min(raw, 1.0);
-    if (currentQualityMode === 'high') return Math.min(raw, 2.0);
-    return Math.min(raw, isMobileDevice ? 1.5 : 1.75);
+    if (currentQualityMode === 'high') return Math.min(raw, 2.5);
+    return Math.min(raw, isMobileDevice ? 2.0 : 2.0);
   };
 
   let width = Math.max(320, container.clientWidth || window.innerWidth);
@@ -560,7 +560,7 @@ export function createAquarium3D(
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.32;
+  renderer.toneMappingExposure = 1.12;
   renderer.setPixelRatio(getTargetDpr());
   // Disable dynamic shadow map on mobile / software GL for smooth FPS!
   renderer.shadowMap.enabled = !isSoftwareGl && !isMobileDevice;
@@ -591,50 +591,76 @@ export function createAquarium3D(
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  // Crystal-clear sunlit tropical reef aquarium backdrop (bright, vivid, zero murky blobs)
+  // Vivid ultra-clear tropical coral reef aquarium backdrop with rich depth & crisp sunlit god-rays
   const createTankBackTex = (): THREE.CanvasTexture => {
     const c = document.createElement('canvas');
     c.width = 1024;
     c.height = 512;
     const ctx = c.getContext('2d')!;
     const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#72effc');
-    g.addColorStop(0.18, '#28c6eb');
-    g.addColorStop(0.52, '#0e85bd');
-    g.addColorStop(0.84, '#085185');
-    g.addColorStop(1, '#063861');
+    g.addColorStop(0, '#5be7fa');
+    g.addColorStop(0.14, '#1eb4e3');
+    g.addColorStop(0.42, '#0b6ea8');
+    g.addColorStop(0.76, '#054070');
+    g.addColorStop(1, '#032342');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 1024, 512);
 
-    // Smooth overhead daylight bloom across the whole upper glass
-    const led = ctx.createLinearGradient(0, 0, 0, 260);
-    led.addColorStop(0, 'rgba(240, 255, 255, 0.72)');
-    led.addColorStop(0.38, 'rgba(155, 244, 255, 0.28)');
+    // Subtle crisp turquoise overhead sunlight glow (zero hazy washout)
+    const led = ctx.createLinearGradient(0, 0, 0, 190);
+    led.addColorStop(0, 'rgba(220, 252, 255, 0.56)');
+    led.addColorStop(0.4, 'rgba(110, 232, 255, 0.16)');
     led.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = led;
-    ctx.fillRect(0, 0, 1024, 260);
+    ctx.fillRect(0, 0, 1024, 190);
 
-    // Soft sunlit diagonal water rays
+    // Crisp diagonal sunlit water god-rays
     ctx.save();
-    for (let i = 0; i < 7; i++) {
-      const bx = 60 + i * 145;
-      const beam = ctx.createLinearGradient(bx, 0, bx + 72, 460);
-      beam.addColorStop(0, 'rgba(245, 255, 255, 0.24)');
-      beam.addColorStop(0.45, 'rgba(165, 246, 255, 0.1)');
-      beam.addColorStop(1, 'rgba(125, 228, 255, 0)');
+    for (let i = 0; i < 8; i++) {
+      const bx = 42 + i * 130;
+      const beam = ctx.createLinearGradient(bx, 0, bx + 64, 440);
+      beam.addColorStop(0, 'rgba(235, 255, 255, 0.22)');
+      beam.addColorStop(0.48, 'rgba(130, 238, 255, 0.08)');
+      beam.addColorStop(1, 'rgba(80, 200, 245, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(bx - 18, 0);
-      ctx.lineTo(bx + 36, 0);
-      ctx.lineTo(bx + 124, 512);
-      ctx.lineTo(bx - 42, 512);
+      ctx.moveTo(bx - 12, 0);
+      ctx.lineTo(bx + 26, 0);
+      ctx.lineTo(bx + 112, 512);
+      ctx.lineTo(bx - 36, 512);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
+    // Distant layered coral reef rock silhouettes along the lower horizon for rich 3D depth
+    ctx.save();
+    ctx.fillStyle = 'rgba(4, 38, 68, 0.58)';
+    ctx.beginPath();
+    ctx.moveTo(0, 512);
+    for (let x = 0; x <= 1024; x += 32) {
+      const h = 445 - Math.abs(Math.sin(x * 0.0085)) * 52 - Math.abs(Math.cos(x * 0.023)) * 22;
+      ctx.lineTo(x, h);
+    }
+    ctx.lineTo(1024, 512);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(3, 28, 52, 0.78)';
+    ctx.beginPath();
+    ctx.moveTo(0, 512);
+    for (let x = 0; x <= 1024; x += 24) {
+      const h = 472 - Math.abs(Math.sin(x * 0.013 + 1.4)) * 34 - Math.abs(Math.cos(x * 0.031)) * 15;
+      ctx.lineTo(x, h);
+    }
+    ctx.lineTo(1024, 512);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     return tex;
   };
   const tankBackTex = createTankBackTex();
@@ -716,9 +742,9 @@ export function createAquarium3D(
   const sideGlassMat = new THREE.MeshPhysicalMaterial({
     color: '#bae6fd',
     transparent: true,
-    opacity: 0.11,
-    roughness: 0.05,
-    metalness: 0.08,
+    opacity: 0.08,
+    roughness: 0.04,
+    metalness: 0.06,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -926,25 +952,25 @@ export function createAquarium3D(
   };
   controls.update();
 
-  // Lush warm-sunlit tropical reef lighting + real overhead LED aquarium light pools scaled for tall mobile-friendly tank
-  const hemiLight = new THREE.HemisphereLight('#e6fbff', '#165a75', 2.15);
+  // Lush balanced tropical reef lighting + crisp contrast so fish textures POP with zero washout!
+  const hemiLight = new THREE.HemisphereLight('#dffaff', '#0f4c64', 1.55);
   scene.add(hemiLight);
-  const sunKey = new THREE.DirectionalLight('#fff7df', 3.2);
+  const sunKey = new THREE.DirectionalLight('#fff7df', 2.45);
   sunKey.position.set(14, 68, 32);
   scene.add(sunKey);
-  const frontFill = new THREE.DirectionalLight('#d8f3ff', 1.85);
+  const frontFill = new THREE.DirectionalLight('#d8f3ff', 1.35);
   frontFill.position.set(-16, 30, 44);
   scene.add(frontFill);
-  const reefRim = new THREE.DirectionalLight('#67e8f9', 1.45);
+  const reefRim = new THREE.DirectionalLight('#38bdf8', 1.25);
   reefRim.position.set(0, 36, -24);
   scene.add(reefRim);
 
   // Balanced crisp overhead aquarium LED point lights spanning the tall panoramic tank
-  const tankLedCenter = new THREE.PointLight('#f4feff', 52, 118, 1.08);
+  const tankLedCenter = new THREE.PointLight('#f4feff', 42, 118, 1.12);
   tankLedCenter.position.set(0, BOUNDS.maxY - 1.2, 1.0);
-  const tankLedLeft = new THREE.PointLight('#e0f7ff', 36, 98, 1.12);
+  const tankLedLeft = new THREE.PointLight('#e0f7ff', 30, 98, 1.15);
   tankLedLeft.position.set(-15.5, BOUNDS.maxY - 1.5, 0.5);
-  const tankLedRight = new THREE.PointLight('#fffbeb', 36, 98, 1.12);
+  const tankLedRight = new THREE.PointLight('#fffbeb', 30, 98, 1.15);
   tankLedRight.position.set(15.5, BOUNDS.maxY - 1.5, 0.5);
   scene.add(tankLedCenter, tankLedLeft, tankLedRight);
 
@@ -952,47 +978,47 @@ export function createAquarium3D(
   const applyLightMode = (mode: AquariumLightMode) => {
     currentLightMode = mode;
     if (mode === 'day') {
-      scene.background = new THREE.Color('#062133');
+      scene.background = new THREE.Color('#041928');
       backWallMat.color.set('#ffffff');
-      hemiLight.color.set('#ecfeff');
-      hemiLight.groundColor.set('#1a6582');
-      hemiLight.intensity = 2.05;
-      sunKey.color.set('#fff9e6');
-      sunKey.intensity = 2.85;
-      frontFill.intensity = 1.75;
-      reefRim.color.set('#7dd3fc');
+      hemiLight.color.set('#e0faff');
+      hemiLight.groundColor.set('#0f4e68');
+      hemiLight.intensity = 1.55;
+      sunKey.color.set('#fff8e6');
+      sunKey.intensity = 2.45;
+      frontFill.intensity = 1.35;
+      reefRim.color.set('#38bdf8');
       reefRim.intensity = 1.25;
       tankLedCenter.color.set('#f4feff');
-      tankLedCenter.intensity = 52;
+      tankLedCenter.intensity = 42;
       tankLedLeft.color.set('#e0f7ff');
-      tankLedLeft.intensity = 36;
+      tankLedLeft.intensity = 30;
       tankLedRight.color.set('#fffbeb');
-      tankLedRight.intensity = 36;
+      tankLedRight.intensity = 30;
       hoodLedMat.color.set('#f4feff');
       hoodBlueLedMat.color.set('#7dd3fc');
       hoodAccentLedMat.color.set('#fef08a');
-      renderer.toneMappingExposure = 1.28;
+      renderer.toneMappingExposure = 1.12;
     } else if (mode === 'reef') {
-      scene.background = new THREE.Color('#04152a');
+      scene.background = new THREE.Color('#031124');
       backWallMat.color.set('#5fa8ff');
       hemiLight.color.set('#93c5fd');
       hemiLight.groundColor.set('#1e1b4b');
-      hemiLight.intensity = 1.55;
+      hemiLight.intensity = 1.35;
       sunKey.color.set('#7dd3fc');
-      sunKey.intensity = 2.2;
-      frontFill.intensity = 1.25;
+      sunKey.intensity = 2.0;
+      frontFill.intensity = 1.1;
       reefRim.color.set('#a855f7');
-      reefRim.intensity = 1.75;
+      reefRim.intensity = 1.65;
       tankLedCenter.color.set('#38bdf8');
-      tankLedCenter.intensity = 62;
+      tankLedCenter.intensity = 52;
       tankLedLeft.color.set('#818cf8');
-      tankLedLeft.intensity = 42;
+      tankLedLeft.intensity = 36;
       tankLedRight.color.set('#22d3ee');
-      tankLedRight.intensity = 42;
+      tankLedRight.intensity = 36;
       hoodLedMat.color.set('#38bdf8');
       hoodBlueLedMat.color.set('#6366f1');
       hoodAccentLedMat.color.set('#e879f9');
-      renderer.toneMappingExposure = 1.22;
+      renderer.toneMappingExposure = 1.14;
     } else {
       // Night moonlight showcase — lit houses, castles, Ferraris, pearl lamp & glowing fish SHINE!
       scene.background = new THREE.Color('#020a16');

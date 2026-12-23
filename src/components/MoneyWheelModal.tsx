@@ -26,9 +26,12 @@ interface MoneyWheelModalProps {
 
 const SLICE_COUNT = WHEEL_SEGMENTS.length; // 16
 const SLICE_DEG = 360 / SLICE_COUNT; // 22.5°
-const BET_PRESETS = [50, 100, 300, 500, 1000, 5000, 10000, 25000, 50000, 100000, 500000];
+const BET_PRESETS = [
+  50, 100, 300, 500, 1000, 5000, 10000, 25000, 50000, 100000, 500000, 1000000, 5000000, 10000000,
+];
 
 function formatPresetLabel(amt: number): string {
+  if (amt >= 1000000) return `${amt / 1000000}M`;
   if (amt >= 1000) return `${amt / 1000}k`;
   return String(amt);
 }

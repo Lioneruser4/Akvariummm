@@ -93,7 +93,7 @@ function smoothGeometryNormals(geo: THREE.BufferGeometry): void {
   norm.needsUpdate = true;
 }
 
-type SwimShaderMode = 'none' | 'lateral' | 'vertical' | 'wing' | 'jelly' | 'seahorse';
+type SwimShaderMode = 'none' | 'lateral' | 'eel' | 'vertical' | 'wing' | 'jelly' | 'seahorse';
 
 interface SwimUniforms {
   uSwimPhase: { value: number };
@@ -101,6 +101,20 @@ interface SwimUniforms {
   uTurnBend: { value: number };
   uBodyHalfZ: { value: number };
   uWingHalfX: { value: number };
+}
+
+const MODEL_PITCH_FIX_RAD: Record<string, number> = {
+  'mint_electric_eel.glb': 0.707,
+  'mint_beluga_whale.glb': 0.648,
+  'mint_humpback_whale.glb': 0.373,
+};
+
+function getModelPitchFix(modelFile: string): number {
+  const mf = (modelFile || '').toLowerCase();
+  for (const [key, rad] of Object.entries(MODEL_PITCH_FIX_RAD)) {
+    if (mf.endsWith(key) || mf.includes(key)) return rad;
+  }
+  return 0;
 }
 
 function getSwimShaderMode(species: FishSpecies): SwimShaderMode {
@@ -114,6 +128,9 @@ function getSwimShaderMode(species: FishSpecies): SwimShaderMode {
   }
   if (mf.includes('seahorse') || id.includes('seahorse')) {
     return 'seahorse';
+  }
+  if (mf.includes('eel') || id.includes('eel')) {
+    return 'eel';
   }
   if (
     mf.includes('dolphin') ||
@@ -171,6 +188,14 @@ uniform float uWingHalfX;`
   float turnCurve = uTurnBend * (tailT * tailT - 0.18) * halfZ * 0.34;
   transformed.x += wave * halfZ + turnCurve;
   transformed.z -= abs(wave) * 0.08;`
+      : mode === 'eel'
+      ? `
+  float bodyFlex = pow(max(tailT, 0.0001), 1.18);
+  float wave = sin(uSwimPhase - tailT * 7.2) * uSwimAmp * (0.075 + 0.23 * bodyFlex);
+  float headStabilize = smoothstep(0.0, 0.22, tailT);
+  float turnCurve = uTurnBend * (tailT * tailT - 0.16) * halfZ * 0.38;
+  transformed.x += wave * halfZ * (0.35 + 0.65 * headStabilize) + turnCurve;
+  transformed.z -= abs(wave) * 0.11;`
       : mode === 'vertical'
       ? `
   float flukeFlex = pow(max(tailT, 0.0001), 1.75);
@@ -208,9 +233,17 @@ function upgradeToRealisticFishMaterial(
   swimUniforms: SwimUniforms | null = null
 ): THREE.MeshPhysicalMaterial {
   const hasBaseTex = Boolean(src.map);
-  if (src.map) {
-    src.map.colorSpace = THREE.SRGBColorSpace;
-  }
+  const sharpenTex = (tex: THREE.Texture | null | undefined, isColor = false) => {
+    if (!tex) return;
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+  };
+  sharpenTex(src.map, true);
+  sharpenTex(src.normalMap, false);
+  sharpenTex(src.roughnessMap, false);
+  sharpenTex(src.metalnessMap, false);
+  sharpenTex(src.emissiveMap, true);
   const mat = new THREE.MeshPhysicalMaterial({
     name: src.name,
     color: src.color.clone(),
@@ -239,20 +272,20 @@ function upgradeToRealisticFishMaterial(
   }
 
   // Real sculpted PBR Mint GLBs carry detailed painted eyes, teeth, gills, lateral lines & scales in baseColor/normal/roughness maps!
-  // Preserve those textures instead of wiping them to flat plastic!
+  // Preserve those textures with razor-sharp anisotropy & balanced clearcoat instead of hazy plastic washout!
   if (hasBaseTex) {
     const pCol = new THREE.Color(species.primaryColor);
     const isRealShark = species.isShark;
     let customEnvMap = 0;
-    let clearcoat = isRealShark ? 0.68 : 0.82;
-    let clearcoatRoughness = isRealShark ? 0.18 : 0.12;
-    let iridescence = isRealShark ? 0.08 : 0.24;
-    let iridescenceIOR = 1.38;
+    let clearcoat = isRealShark ? 0.48 : 0.58;
+    let clearcoatRoughness = isRealShark ? 0.22 : 0.16;
+    let iridescence = isRealShark ? 0.05 : 0.14;
+    let iridescenceIOR = 1.36;
 
     mat.color.set('#ffffff');
-    mat.roughness = isRealShark ? 0.56 : 0.42;
-    mat.metalness = isRealShark ? 0.06 : 0.12;
-    mat.normalScale.setScalar(isRealShark ? 1.15 : 1.0);
+    mat.roughness = isRealShark ? 0.52 : 0.4;
+    mat.metalness = isRealShark ? 0.06 : 0.1;
+    mat.normalScale.setScalar(isRealShark ? 1.35 : 1.25);
 
     if (species.modelPattern === 'gold_metallic') {
       mat.color.set('#fde047');
@@ -874,11 +907,22 @@ export function buildFishRig(
   });
 
   const s = tpl.normScale * worldScale;
-  cloned.scale.setScalar(s);
-  cloned.position.copy(tpl.centerOffset).multiplyScalar(s);
+  const pitchFix = getModelPitchFix(species.modelFile);
+  if (pitchFix !== 0) {
+    // Rotate centered mesh into level +Z swimming plane while keeping vertex-shader X slither strictly lateral
+    const levelPivot = new THREE.Group();
+    cloned.scale.setScalar(s);
+    cloned.position.copy(tpl.centerOffset).multiplyScalar(s);
+    levelPivot.rotation.x = pitchFix;
+    levelPivot.add(cloned);
+    inner.add(levelPivot);
+  } else {
+    cloned.scale.setScalar(s);
+    cloned.position.copy(tpl.centerOffset).multiplyScalar(s);
+    inner.add(cloned);
+  }
   const baseYaw = species.modelForwardYaw ?? 0;
   inner.rotation.y = baseYaw;
-  inner.add(cloned);
 
   let mixer: THREE.AnimationMixer | null = null;
   const actions: FishRigInstance['actions'] = {};
@@ -968,6 +1012,8 @@ export function buildFishRig(
             ? 4.1
             : swimMode === 'jelly'
             ? 2.2
+            : swimMode === 'eel'
+            ? 7.8
             : species.isShark
             ? 4.4
             : 6.2;
@@ -1088,11 +1134,11 @@ const queuedIds = new Set<string>();
 
 function ensureThumbStudio() {
   if (thumbRenderer) return;
-  const tw = isMobileDevice ? 144 : 192;
-  const th = isMobileDevice ? 96 : 128;
+  const tw = isMobileDevice ? 224 : 288;
+  const th = isMobileDevice ? 148 : 192;
   thumbRenderer = new THREE.WebGLRenderer({
     alpha: true,
-    antialias: !isMobileDevice,
+    antialias: true,
     preserveDrawingBuffer: true,
     powerPreference: 'low-power',
   });
@@ -1100,7 +1146,7 @@ function ensureThumbStudio() {
   thumbRenderer.setPixelRatio(1);
   thumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
   thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-  thumbRenderer.toneMappingExposure = 1.15;
+  thumbRenderer.toneMappingExposure = 1.08;
   thumbRenderer.setClearColor(0x000000, 0);
 
   thumbScene = new THREE.Scene();

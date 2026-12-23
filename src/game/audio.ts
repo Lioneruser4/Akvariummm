@@ -1,29 +1,20 @@
 import { assetUrl } from './paths';
 import { RarityId } from './types';
 
-type SoundKey =
-  | 'wheel_tick'
-  | 'wheel_stop'
-  | 'case_tick'
-  | 'case_open'
-  | 'feed_plop'
-  | 'lose';
+type SoundKey = 'feed_plop';
 
 const SOUND_FILES: Record<SoundKey, string> = {
-  wheel_tick: 'audio/wheel_tick.mp3',
-  wheel_stop: 'audio/wheel_stop.mp3',
-  case_tick: 'audio/case_tick.mp3',
-  case_open: 'audio/case_open.mp3',
   feed_plop: 'audio/feed_plop.mp3',
-  lose: 'audio/lose.mp3',
 };
 
 /**
- * Clean audio engine:
+ * Clean crisp casino-style synthesized audio engine:
  * - Only wheel, case, and feed sounds play (all UI/menu sounds stay silent).
- * - Old long jackpot sound is removed completely.
- * - Case & wheel reveal sounds are crisp ~0.4–0.55s rarity-tiered synth hits
- *   inspired by tactical crate openings (distinct tone per rarity, instant playback).
+ * - Wheel ticks sound like a ceramic/wood casino flapper peg click (~22ms).
+ * - Case ticks sound like a snappy slot-reel mechanical click (~18ms).
+ * - Case open sounds like a bright casino latch + short rising chime (~260ms).
+ * - Case & wheel reveal hits are sparkling, rarity-tiered casino bell chords (~0.28–0.56s).
+ * - Wheel lose is a muted, crisp two-note casino miss (~260ms).
  */
 class AquariumAudio {
   private ctx: AudioContext | null = null;
@@ -32,6 +23,7 @@ class AquariumAudio {
   private loading = new Map<SoundKey, Promise<AudioBuffer | null>>();
   private preloaded = false;
   private lastTickMs = 0;
+  private noiseBuffer: AudioBuffer | null = null;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -46,6 +38,20 @@ class AquariumAudio {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.08);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buf;
+    return buf;
   }
 
   public unlock(): void {
@@ -123,9 +129,6 @@ class AquariumAudio {
     }
   }
 
-  /**
-   * Short crisp ~0.4–0.55s synthesized rarity reveal hit (crate-opening style).
-   */
   private playTone(
     ctx: AudioContext,
     freq: number,
@@ -147,7 +150,7 @@ class AquariumAudio {
     }
 
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.014);
+    g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, tEnd);
 
     osc.connect(g);
@@ -156,42 +159,68 @@ class AquariumAudio {
     osc.stop(tEnd + 0.02);
   }
 
-  private playRarityRevealSynth(rarity: RarityId): void {
+  private playFilteredClick(
+    ctx: AudioContext,
+    centerFreq: number,
+    q: number,
+    duration: number,
+    gainPeak: number
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = centerFreq;
+    filter.Q.value = q;
+    const g = ctx.createGain();
+    const t0 = ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0);
+    src.stop(t0 + duration + 0.01);
+  }
+
+  private playCasinoBellChord(rarity: RarityId): void {
     if (this.muted || typeof window === 'undefined') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     try {
       if (rarity === 'common') {
-        // Crisp tactical snap + soft blue-tier lock chime (~0.32s)
-        this.playTone(ctx, 210, 0, 0.08, 0.16, 'triangle', 120);
-        this.playTone(ctx, 523.25, 0.02, 0.28, 0.16, 'sine');
+        // Short clean casino coin ding (~0.28s)
+        this.playTone(ctx, 783.99, 0.0, 0.16, 0.16, 'sine');
+        this.playTone(ctx, 1046.5, 0.045, 0.24, 0.15, 'triangle');
       } else if (rarity === 'rare') {
-        // Clean two-note purple-tier chime (~0.40s)
-        this.playTone(ctx, 180, 0, 0.09, 0.16, 'triangle', 95);
-        this.playTone(ctx, 587.33, 0.0, 0.22, 0.16, 'triangle');
-        this.playTone(ctx, 783.99, 0.08, 0.32, 0.19, 'sine');
+        // Bright 2-note slot chime (~0.36s)
+        this.playTone(ctx, 880.0, 0.0, 0.18, 0.14, 'triangle');
+        this.playTone(ctx, 1174.66, 0.055, 0.28, 0.16, 'sine');
+        this.playTone(ctx, 1760.0, 0.08, 0.26, 0.08, 'sine');
       } else if (rarity === 'epic') {
-        // Bright harmonic pink-tier drop ping (~0.46s)
-        this.playTone(ctx, 140, 0, 0.12, 0.2, 'sawtooth', 75);
-        this.playTone(ctx, 659.25, 0.0, 0.26, 0.15, 'triangle');
-        this.playTone(ctx, 880.0, 0.07, 0.34, 0.18, 'triangle');
-        this.playTone(ctx, 1318.5, 0.11, 0.35, 0.12, 'sine');
+        // Sparkling 3-note casino arpeggio (~0.44s)
+        this.playTone(ctx, 659.25, 0.0, 0.22, 0.14, 'triangle');
+        this.playTone(ctx, 987.77, 0.05, 0.26, 0.16, 'triangle');
+        this.playTone(ctx, 1318.51, 0.10, 0.34, 0.17, 'sine');
+        this.playTone(ctx, 1975.53, 0.13, 0.30, 0.09, 'sine');
       } else if (rarity === 'legendary') {
-        // Punchy crimson-tier tactical rising chord (~0.52s)
-        this.playTone(ctx, 125, 0, 0.16, 0.24, 'triangle', 62);
-        this.playTone(ctx, 523.25, 0.0, 0.42, 0.14, 'sawtooth');
-        this.playTone(ctx, 783.99, 0.06, 0.42, 0.16, 'triangle');
-        this.playTone(ctx, 1046.5, 0.12, 0.40, 0.2, 'sine');
-        this.playTone(ctx, 1567.98, 0.15, 0.36, 0.11, 'sine');
+        // Punchy casino winning bell triad (~0.50s)
+        this.playTone(ctx, 160, 0.0, 0.10, 0.16, 'triangle', 72);
+        this.playTone(ctx, 587.33, 0.0, 0.36, 0.13, 'triangle');
+        this.playTone(ctx, 880.0, 0.045, 0.38, 0.15, 'triangle');
+        this.playTone(ctx, 1174.66, 0.09, 0.40, 0.18, 'sine');
+        this.playTone(ctx, 1760.0, 0.14, 0.36, 0.12, 'sine');
       } else {
-        // Gold ★: razor-sharp crystal metallic hit + bright high shimmer (~0.55s)
-        this.playTone(ctx, 110, 0, 0.18, 0.28, 'triangle', 54);
-        this.playTone(ctx, 587.33, 0.0, 0.45, 0.15, 'triangle');
-        this.playTone(ctx, 880.0, 0.04, 0.46, 0.17, 'triangle');
-        this.playTone(ctx, 1174.66, 0.09, 0.44, 0.18, 'sine');
-        this.playTone(ctx, 1760.0, 0.12, 0.42, 0.14, 'sine');
-        this.playTone(ctx, 2349.32, 0.16, 0.38, 0.09, 'sine');
+        // Gold ★: crisp glittering high casino bell shower (~0.56s)
+        this.playTone(ctx, 135, 0.0, 0.14, 0.20, 'triangle', 60);
+        this.playTone(ctx, 783.99, 0.0, 0.40, 0.14, 'triangle');
+        this.playTone(ctx, 1046.5, 0.04, 0.42, 0.16, 'triangle');
+        this.playTone(ctx, 1318.51, 0.08, 0.44, 0.16, 'sine');
+        this.playTone(ctx, 1567.98, 0.12, 0.44, 0.17, 'sine');
+        this.playTone(ctx, 2093.0, 0.16, 0.40, 0.13, 'sine');
+        this.playTone(ctx, 2637.02, 0.20, 0.34, 0.08, 'sine');
       }
     } catch {
       // ignore audio context races
@@ -217,25 +246,43 @@ class AquariumAudio {
     this.playBuffer('feed_plop', 0.54, 0.92 + Math.random() * 0.18);
   }
 
-  public playCoin(): void {}
-
-  public playBigWin(): void {
-    this.playRarityRevealSynth('legendary');
+  public playCoin(): void {
+    if (this.muted || typeof window === 'undefined') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      this.playTone(ctx, 1174.66, 0.0, 0.12, 0.14, 'sine');
+      this.playTone(ctx, 1760.0, 0.05, 0.2, 0.13, 'sine');
+    } catch {
+      // ignore
+    }
   }
 
-  // Replaced old jackpot siren with crisp ~0.55s gold rarity reveal sound
+  public playBigWin(): void {
+    this.playCasinoBellChord('legendary');
+  }
+
   public playJackpot(): void {
-    this.playRarityRevealSynth('gold');
+    this.playCasinoBellChord('gold');
   }
 
   public playLose(): void {}
 
   public playWheelWin(rarity: RarityId = 'rare'): void {
-    this.playRarityRevealSynth(rarity);
+    this.playCasinoBellChord(rarity);
   }
 
   public playWheelLose(): void {
-    this.playBuffer('lose', 0.42, 1.0);
+    if (this.muted || typeof window === 'undefined') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      // Short muted two-note casino miss (~260ms)
+      this.playTone(ctx, 330, 0.0, 0.12, 0.14, 'triangle', 290);
+      this.playTone(ctx, 246.94, 0.09, 0.17, 0.14, 'triangle', 196);
+    } catch {
+      // ignore
+    }
   }
 
   public playEggLay(): void {}
@@ -245,31 +292,70 @@ class AquariumAudio {
   public playHatch(): void {}
 
   public playWheelTick(speedRatio = 1): void {
+    if (this.muted || typeof window === 'undefined') return;
     const now = performance.now();
-    if (now - this.lastTickMs < 28) return;
+    if (now - this.lastTickMs < 24) return;
     this.lastTickMs = now;
-    const rate = 0.86 + (1 - Math.min(1, Math.max(0, speedRatio))) * 0.28;
-    this.playBuffer('wheel_tick', 0.62, rate);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      // Crisp casino wheel flapper peg click (~22ms)
+      const clamped = Math.min(1, Math.max(0, speedRatio));
+      const freq = 1450 + (1 - clamped) * 650;
+      this.playFilteredClick(ctx, freq, 5.2, 0.022, 0.24);
+      this.playTone(ctx, 560 + (1 - clamped) * 240, 0.0, 0.024, 0.09, 'triangle', 210);
+    } catch {
+      // ignore
+    }
   }
 
   public playWheelStop(): void {
-    this.playBuffer('wheel_stop', 0.52, 1.0);
+    if (this.muted || typeof window === 'undefined') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      // Solid magnetic wheel lock thump (~95ms)
+      this.playFilteredClick(ctx, 900, 3.0, 0.032, 0.22);
+      this.playTone(ctx, 240, 0.0, 0.09, 0.18, 'triangle', 95);
+    } catch {
+      // ignore
+    }
   }
 
   public playCaseOpen(): void {
-    this.playBuffer('case_open', 0.72, 1.0);
+    if (this.muted || typeof window === 'undefined') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      // Crisp slot/case latch + bright short rising casino chime (~260ms)
+      this.playFilteredClick(ctx, 2100, 3.5, 0.03, 0.2);
+      this.playTone(ctx, 523.25, 0.015, 0.14, 0.12, 'triangle');
+      this.playTone(ctx, 783.99, 0.08, 0.18, 0.14, 'sine');
+    } catch {
+      // ignore
+    }
   }
 
   public playCaseTick(speedRatio = 1): void {
+    if (this.muted || typeof window === 'undefined') return;
     const now = performance.now();
-    if (now - this.lastTickMs < 26) return;
+    if (now - this.lastTickMs < 22) return;
     this.lastTickMs = now;
-    const rate = 0.9 + (1 - Math.min(1, Math.max(0, speedRatio))) * 0.26;
-    this.playBuffer('case_tick', 0.65, rate);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      // Snappy mechanical slot-reel click (~18ms)
+      const clamped = Math.min(1, Math.max(0, speedRatio));
+      const freq = 2200 + (1 - clamped) * 700;
+      this.playFilteredClick(ctx, freq, 6.5, 0.018, 0.19);
+      this.playTone(ctx, 880 + (1 - clamped) * 320, 0.0, 0.018, 0.06, 'sine', 420);
+    } catch {
+      // ignore
+    }
   }
 
   public playCaseReveal(rarity: RarityId, _itemValue = 0): void {
-    this.playRarityRevealSynth(rarity);
+    this.playCasinoBellChord(rarity);
   }
 
   public playBite(): void {}

@@ -17,6 +17,7 @@ import {
   buyFish,
   buyFoodPack,
   claimFreeStarterPack,
+  claimPassiveIncome,
   consumeFoodUnit,
   createCaseOpening,
   createFishInstance,
@@ -24,9 +25,11 @@ import {
   discardCarcass,
   feedFishWithFood,
   getFishSellValue,
+  getPendingPassiveIncome,
   hatchEgg,
   sanitizeSaveData,
   sellAllEggs,
+  sellDecor,
   sellEgg,
   sellFish,
   spinMoneyWheel,
@@ -95,6 +98,7 @@ export default function App() {
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
+  const [incomeClock, setIncomeClock] = useState(() => Date.now());
 
   const lang: LangCode = useMemo(
     () => save.language ?? detectLanguage(getTelegramLanguageCode()),
@@ -198,9 +202,10 @@ export default function App() {
     (carcassUid: string) => {
       const res = discardCarcass(saveRef.current, carcassUid);
       if (!res.ok) return;
-      setSave(res.state);
-      soundEngine.playBubble(0.8);
-      showToast('Ölü balık çöpe atıldı. Akvaryum temizlendi.');
+      const bonus = 15;
+      setSave({ ...res.state, balance: res.state.balance + bonus });
+      soundEngine.playCoin();
+      showToast(`Ölü balık temizlendi! (+${formatCoins(bonus)})`);
     },
     [showToast]
   );
@@ -427,6 +432,18 @@ export default function App() {
     return () => clearInterval(timer);
   }, [screenState, showToast]);
 
+  // Live passive income clock (updates HUD every 4s so player sees earnings grow smoothly)
+  useEffect(() => {
+    if (screenState !== 'playing') return;
+    const tId = window.setInterval(() => setIncomeClock(Date.now()), 4000);
+    return () => clearInterval(tId);
+  }, [screenState]);
+
+  const pendingIncome = useMemo(
+    () => getPendingPassiveIncome(save, incomeClock),
+    [save, incomeClock]
+  );
+
   // Real-time egg laying (2 eggs per 12h per fish, paused until collected) is handled inside applyRealTimeElapsed both online & offline!
 
   const handleLogin = useCallback(
@@ -512,6 +529,32 @@ export default function App() {
     showToast('Eşya akvaryuma yerleştirildi!');
   };
 
+  const handleSellDecor = (decorId: string) => {
+    const decor = getDecorById(decorId);
+    const res = sellDecor(saveRef.current, decorId);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    setSave(res.state);
+    if (selectedDecorId === decorId) setSelectedDecorId(null);
+    soundEngine.playCoin();
+    showToast(`${decor.name} satıldı: +${formatCoins(res.earned)}`);
+  };
+
+  const handleClaimIncome = useCallback(() => {
+    const now = Date.now();
+    const res = claimPassiveIncome(saveRef.current, now);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    setSave(res.state);
+    setIncomeClock(now);
+    soundEngine.playCoin();
+    showToast(`Akvaryum geliri toplandı: +${formatCoins(res.earned)}`);
+  }, [showToast]);
+
   const handleOpenCase = (caseId: string) => {
     const caseDef = getCaseById(caseId);
     if (saveRef.current.balance < caseDef.price) {
@@ -535,7 +578,6 @@ export default function App() {
       foodInventory: { ...prev.foodInventory, [f.id]: (prev.foodInventory[f.id] ?? 0) + qty },
       selectedFoodId: f.id,
     }));
-    setActiveCase(null);
     soundEngine.playHatch();
     showToast(`${f.name} x${qty} yem deposuna eklendi!`);
   };
@@ -553,7 +595,6 @@ export default function App() {
       fish: [...prev.fish, newFish],
       bestDropValue: Math.max(prev.bestDropValue, sp.sellPrice),
     }));
-    setActiveCase(null);
     soundEngine.playHatch();
     showToast(`Kasadan çıkan ${sp.name} akvaryuma eklendi!`);
   };
@@ -566,7 +607,6 @@ export default function App() {
       totalFishSold: prev.totalFishSold + 1,
       bestDropValue: Math.max(prev.bestDropValue, sp.sellPrice),
     }));
-    setActiveCase(null);
     soundEngine.playCoin();
     showToast(`${sp.name} satıldı: +${formatCoins(sp.sellPrice)}`);
   };
@@ -727,6 +767,8 @@ export default function App() {
           feedMode={feedMode}
           lightMode={lightMode}
           selectedFish={selectedFish}
+          pendingIncome={pendingIncome}
+          onClaimIncome={handleClaimIncome}
           onSelectTab={(tab) => {
             if (tab !== 'none') {
               setDecorEditMode(false);
@@ -764,6 +806,7 @@ export default function App() {
           onBuyFish={handleBuyFish}
           onSellFish={handleSellFish}
           onBuyDecor={handleBuyDecor}
+          onSellDecor={handleSellDecor}
           onToggleDecor={(id) => setSave((p) => toggleDecor(p, id))}
           onMoveDecor={(decorId) => handleToggleDecorEditMode(true, decorId)}
           onOpenCase={handleOpenCase}
@@ -869,6 +912,7 @@ export default function App() {
       {activeCase && (
         <CaseOpeningModal
           opening={activeCase}
+          balance={save.balance}
           lang={lang}
           onAddFishToTank={handleAddCaseFishWinner}
           onQuickSellFish={handleQuickSellCaseFishWinner}

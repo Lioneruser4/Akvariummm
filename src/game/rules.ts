@@ -337,7 +337,7 @@ export function createEggInstance(
     uid: makeUid('egg', rng),
     speciesId: species.id,
     parentFishUid: parentFish.uid,
-    value: Math.round(species.eggValue * growthBonus),
+    value: Math.max(10, Math.round(species.eggValue * growthBonus * 2.0)),
     createdAt: Date.now(),
     x: Number((0.14 + rng() * 0.72).toFixed(3)),
     y: Number((0.28 + rng() * 0.44).toFixed(3)),
@@ -401,6 +401,7 @@ export function createInitialSaveState(profile: PlayerProfile | null = null): Ga
     bestDropValue: 0,
     muted: false,
     qualityMode: 'auto',
+    lastIncomeClaimAt: now,
   };
 }
 
@@ -960,6 +961,68 @@ export function buyDecor(
   };
 }
 
+export function sellDecor(
+  state: GameSaveData,
+  decorId: string
+): { ok: true; state: GameSaveData; earned: number } | { ok: false; error: string } {
+  if (!state.ownedDecorIds.includes(decorId)) {
+    return { ok: false, error: 'Bu eşya sende yok.' };
+  }
+  const decor = getDecorById(decorId);
+  const earned = Math.max(10, Math.round(decor.price * 0.5));
+  const nextTransforms = state.decorTransforms ? { ...state.decorTransforms } : undefined;
+  if (nextTransforms) {
+    delete nextTransforms[decorId];
+  }
+  return {
+    ok: true,
+    earned,
+    state: {
+      ...state,
+      balance: state.balance + earned,
+      ownedDecorIds: state.ownedDecorIds.filter((id) => id !== decorId),
+      activeDecorIds: state.activeDecorIds.filter((id) => id !== decorId),
+      decorTransforms: nextTransforms,
+    },
+  };
+}
+
+export function getAquariumIncomePerMinute(state: GameSaveData): number {
+  if (state.fish.length === 0) return 0;
+  const fishValue = state.fish.reduce((sum, f) => sum + getFishSellValue(f), 0);
+  // Generous live aquarium income: ~1.5% of fish portfolio per minute, minimum $15/min while tank has fish
+  return Math.max(15, Math.round(fishValue * 0.015));
+}
+
+export function getPendingPassiveIncome(state: GameSaveData, nowMs = Date.now()): number {
+  const ratePerMin = getAquariumIncomePerMinute(state);
+  if (ratePerMin <= 0) return 0;
+  const lastClaim = typeof state.lastIncomeClaimAt === 'number' && Number.isFinite(state.lastIncomeClaimAt)
+    ? state.lastIncomeClaimAt
+    : nowMs;
+  const elapsedMin = Math.max(0, Math.min(24 * 60, (nowMs - lastClaim) / 60000));
+  return Math.floor(elapsedMin * ratePerMin);
+}
+
+export function claimPassiveIncome(
+  state: GameSaveData,
+  nowMs = Date.now()
+): { ok: true; state: GameSaveData; earned: number } | { ok: false; error: string } {
+  const earned = getPendingPassiveIncome(state, nowMs);
+  if (earned < 1) {
+    return { ok: false, error: 'Henüz toplanacak gelir yok.' };
+  }
+  return {
+    ok: true,
+    earned,
+    state: {
+      ...state,
+      balance: state.balance + earned,
+      lastIncomeClaimAt: nowMs,
+    },
+  };
+}
+
 export function toggleDecor(state: GameSaveData, decorId: string): GameSaveData {
   if (!state.ownedDecorIds.includes(decorId)) return state;
   const isActive = state.activeDecorIds.includes(decorId);
@@ -1050,11 +1113,13 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
   }
 
   const ownedDecorIds = Array.isArray(obj.ownedDecorIds)
-    ? Array.from(new Set(['decor_chest', ...(obj.ownedDecorIds as string[]).filter((id) => validDecors.has(id))]))
+    ? Array.from(new Set((obj.ownedDecorIds as string[]).filter((id) => validDecors.has(id))))
     : ['decor_chest'];
   const activeDecorIds = Array.isArray(obj.activeDecorIds)
     ? (obj.activeDecorIds as string[]).filter((id) => ownedDecorIds.includes(id))
-    : ['decor_chest'];
+    : ownedDecorIds.includes('decor_chest')
+    ? ['decor_chest']
+    : [];
 
   const rawProfile = obj.profile as PlayerProfile | null | undefined;
   const profile =
@@ -1138,6 +1203,10 @@ export function sanitizeSaveData(raw: unknown, fallbackProfile: PlayerProfile | 
       obj.qualityMode === 'low' || obj.qualityMode === 'high' || obj.qualityMode === 'auto'
         ? obj.qualityMode
         : 'auto',
+    lastIncomeClaimAt:
+      typeof obj.lastIncomeClaimAt === 'number' && Number.isFinite(obj.lastIncomeClaimAt)
+        ? obj.lastIncomeClaimAt
+        : now,
   };
 }
 

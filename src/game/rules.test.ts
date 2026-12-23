@@ -8,6 +8,7 @@ import {
   WHEEL_SEGMENTS,
   formatCoins,
   getCaseById,
+  getDecorById,
   getSpeciesById,
 } from './catalog';
 import {
@@ -18,6 +19,7 @@ import {
   buyFish,
   buyFoodPack,
   claimFreeStarterPack,
+  claimPassiveIncome,
   createCaseOpening,
   createFishInstance,
   createInitialSaveState,
@@ -26,10 +28,13 @@ import {
   feedFishWithFood,
   getEggIntervalMsForSpecies,
   getFishSellValue,
+  getPendingPassiveIncome,
   getWheelCooldownLeftMs,
   normalizeOdds,
   pickSharkTarget,
   ROULETTE_WINNER_INDEX,
+  sanitizeSaveData,
+  sellDecor,
   sellFish,
   spinMoneyWheel,
   toggleDecor,
@@ -371,4 +376,39 @@ test('real-time eggs spawn at 6h intervals (2 per 12h) and pause until uncollect
   assert.ok(rareMs < sharkMs);
   assert.ok(sharkMs < kingMs);
 });
+
+test('decor can be sold for 50% refund and passive aquarium income accumulates smoothly', () => {
+  const now = 1_700_000_000_000;
+  const start = {
+    ...createInitialSaveState(),
+    balance: 1000,
+    lastIncomeClaimAt: now,
+    decorTransforms: { decor_chest: { x: 4, z: -2, rotY: 0.5 } },
+  };
+  const chestPrice = getDecorById('decor_chest').price;
+  const expectedRefund = Math.max(10, Math.round(chestPrice * 0.5));
+  const sold = sellDecor(start, 'decor_chest');
+  assert.equal(sold.ok, true);
+  if (sold.ok) {
+    assert.equal(sold.earned, expectedRefund);
+    assert.equal(sold.state.balance, 1000 + expectedRefund);
+    assert.equal(sold.state.ownedDecorIds.includes('decor_chest'), false);
+    assert.equal(sold.state.activeDecorIds.includes('decor_chest'), false);
+    assert.equal(sold.state.decorTransforms?.decor_chest, undefined);
+    const reloaded = sanitizeSaveData(sold.state);
+    assert.equal(reloaded.ownedDecorIds.includes('decor_chest'), false);
+  }
+
+  // Passive income after 10 minutes should be positive and reset upon claim
+  const pending = getPendingPassiveIncome(start, now + 10 * 60 * 1000);
+  assert.ok(pending >= 150, `expected generous 10m income >= 150, got ${pending}`);
+  const claimed = claimPassiveIncome(start, now + 10 * 60 * 1000);
+  assert.equal(claimed.ok, true);
+  if (claimed.ok) {
+    assert.equal(claimed.earned, pending);
+    assert.equal(claimed.state.balance, start.balance + pending);
+    assert.equal(getPendingPassiveIncome(claimed.state, now + 10 * 60 * 1000), 0);
+  }
+});
+
 

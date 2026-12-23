@@ -53,6 +53,8 @@ interface HudAndDockProps {
   feedMode: boolean;
   lightMode: 'day' | 'reef' | 'night';
   selectedFish: OwnedFish | null;
+  pendingIncome: number;
+  onClaimIncome: () => void;
   onSelectTab: (tab: DockTab) => void;
   onToggleFeedMode: () => void;
   onCycleLightMode: () => void;
@@ -71,6 +73,7 @@ interface HudAndDockProps {
   onBuyFish: (speciesId: string) => void;
   onSellFish: (fishUid: string) => void;
   onBuyDecor: (decorId: string) => void;
+  onSellDecor: (decorId: string) => void;
   onToggleDecor: (decorId: string) => void;
   onMoveDecor: (decorId?: string) => void;
   onOpenCase: (caseId: string) => void;
@@ -95,6 +98,8 @@ export function HudAndDock({
   feedMode,
   lightMode,
   selectedFish,
+  pendingIncome,
+  onClaimIncome,
   onSelectTab,
   onToggleFeedMode,
   onCycleLightMode,
@@ -113,6 +118,7 @@ export function HudAndDock({
   onBuyFish,
   onSellFish,
   onBuyDecor,
+  onSellDecor,
   onToggleDecor,
   onMoveDecor,
   onOpenCase,
@@ -193,6 +199,21 @@ export function HudAndDock({
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{save.carcasses.length}</span>
               </div>
+            </>
+          )}
+
+          {pendingIncome >= 5 && (
+            <>
+              <div className="w-px h-7 bg-sky-200/18" />
+              <button
+                type="button"
+                onClick={onClaimIncome}
+                className="px-2.5 py-1 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#042416] text-xs font-extrabold font-mono-num inline-flex items-center gap-1 cursor-pointer active:scale-[0.95] transition shadow-[0_0_12px_rgba(52,211,153,0.45)]"
+                title="Akvaryum gelirini topla"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                +{formatCoins(pendingIncome)}
+              </button>
             </>
           )}
         </div>
@@ -872,28 +893,37 @@ export function HudAndDock({
                           </div>
 
                           {owned ? (
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => onToggleDecor(d.id)}
-                                className="flex-1 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                                style={{
-                                  backgroundColor: active ? '#4ade80' : 'rgba(255,255,255,0.14)',
-                                  color: active ? '#041824' : '#e2f4ff',
-                                }}
-                              >
-                                {active ? t.ownedInTank : t.placeInTank}
-                              </button>
-                              {active && (
+                            <div className="flex flex-col gap-1.5">
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => onMoveDecor(d.id)}
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 border border-[#38bdf8]/45 text-[#7dd3fc] bg-[#0ea5e9]/20 hover:bg-[#0ea5e9]/35 shrink-0"
+                                  onClick={() => onToggleDecor(d.id)}
+                                  className="flex-1 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                                  style={{
+                                    backgroundColor: active ? '#4ade80' : 'rgba(255,255,255,0.14)',
+                                    color: active ? '#041824' : '#e2f4ff',
+                                  }}
                                 >
-                                  <Move className="w-3.5 h-3.5" />
-                                  Taşı
+                                  {active ? t.ownedInTank : t.placeInTank}
                                 </button>
-                              )}
+                                {active && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onMoveDecor(d.id)}
+                                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 border border-[#38bdf8]/45 text-[#7dd3fc] bg-[#0ea5e9]/20 hover:bg-[#0ea5e9]/35 shrink-0"
+                                  >
+                                    <Move className="w-3.5 h-3.5" />
+                                    Taşı
+                                  </button>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => onSellDecor(d.id)}
+                                className="w-full py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border border-rose-400/45 text-rose-200 bg-rose-500/20 hover:bg-rose-500/35"
+                              >
+                                Sat · +{formatCoins(Math.max(10, Math.round(d.price * 0.5)))} (%50)
+                              </button>
                             </div>
                           ) : (
                             <button
